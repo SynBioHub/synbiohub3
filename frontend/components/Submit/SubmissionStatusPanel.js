@@ -19,6 +19,11 @@ import SubmitHeader from './ReusableComponents/SubmitHeader';
 export default function SubmissionStatusPanel() {
   const fileFailed = useSelector(state => state.submit.fileFailed);
   const submitting = useSelector(state => state.submit.submitting);
+  const attachmentsUploading = useSelector(state => state.submit.attachmentsUploading);
+  const filesUploading = useSelector(state => state.submit.filesUploading);
+  const uploadedOnlyAttachments = filesUploading.length === 0 &&
+    attachmentsUploading.length > 0 &&
+    attachmentsUploading.every(file => file.status === 'successful');
   const submissionUri = useSelector(state => state.submit.selectedCollection.uri);
   const registries = JSON.parse(localStorage.getItem("registries")) || {};
   const [header, setHeader] = useState(null);
@@ -60,12 +65,14 @@ export default function SubmissionStatusPanel() {
               color="#00A1E4"
             />
           }
-          title="Submission Uploaded"
-          description="Your submisson has been succesfully uploaded to SynBioHub."
+          title={uploadedOnlyAttachments ? 'Uploaded as attachment' : 'Submission Uploaded'}
+          description={uploadedOnlyAttachments
+            ? 'Your files were saved as collection attachments.'
+            : 'Your submission has been successfully uploaded to SynBioHub.'}
         />
       );
     }
-  }, [submitting, fileFailed]);
+  }, [submitting, fileFailed, uploadedOnlyAttachments]);
 
   useEffect(() => {
     async function processAndSetUri() {
