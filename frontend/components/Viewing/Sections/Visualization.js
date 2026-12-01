@@ -23,7 +23,31 @@ export default function Visualization(properties) {
         return;
       }
 
-      window.location.assign(href);
+      const rewritten = rewriteVisualizationHref(
+        href,
+        theme.frontendURL || window.location.origin,
+        processedUrl,
+        theme.uriPrefix,
+        theme.instanceUrl
+      );
+      if (!rewritten) {
+        return;
+      }
+
+      try {
+        const target = new URL(rewritten, window.location.origin);
+        if (
+          target.origin === window.location.origin &&
+          target.pathname === window.location.pathname &&
+          target.search === window.location.search
+        ) {
+          return;
+        }
+      } catch {
+        // fall through to navigation
+      }
+
+      window.location.assign(rewritten);
     }
 
     useEffect(() => {
@@ -93,7 +117,16 @@ export default function Visualization(properties) {
     }
 
     if (status) {
-      const iframeDocument = buildVisualizationDocument(content, processedUrl, theme.frontendURL);
+      const effectiveFrontendUrl =
+        theme.frontendURL ||
+        (typeof window !== 'undefined' ? window.location.origin : '');
+      const iframeDocument = buildVisualizationDocument(
+        content,
+        processedUrl,
+        effectiveFrontendUrl,
+        theme.uriPrefix || '',
+        theme.instanceUrl || ''
+      );
 
       return <Section title="Visualization">
         <iframe
@@ -132,7 +165,58 @@ async function fetchVisualizationContent(url, token) {
   }
 
 
-function buildVisualizationDocument(html, currentUrl, frontendUrl) {
+function rewriteVisualizationHref(url, frontendUrl, backendUrl, uriPrefix, instanceUrl) {
+    if (!url || typeof url !== 'string') {
+      return url;
+    }
+
+    const frontendBase = frontendUrl || (typeof window !== 'undefined' ? window.location.origin : '');
+    if (!frontendBase) {
+      return url;
+    }
+
+    try {
+      const frontend = new URL(frontendBase);
+      const prefixes = [uriPrefix, instanceUrl, backendUrl].filter(Boolean);
+      for (const prefix of prefixes) {
+        const normalized = prefix.replace(/\/+$/, '');
+        if (normalized && url.startsWith(normalized + '/')) {
+          const rest = url.slice(normalized.length);
+          return frontend.origin + rest;
+        }
+      }
+
+      const resolved = new URL(url, frontendBase);
+      const knownOrigins = prefixes
+        .map(p => {
+          try {
+            return new URL(p).origin;
+          } catch {
+            return '';
+          }
+        })
+        .filter(Boolean);
+
+      if (knownOrigins.includes(resolved.origin)) {
+        return frontend.origin + resolved.pathname + resolved.search + resolved.hash;
+      }
+
+      if (/^https?:/i.test(url)) {
+        return resolved.toString();
+      }
+
+      if (url.startsWith('/')) {
+        return frontend.origin + url;
+      }
+
+      return new URL(url, frontendBase).toString();
+    } catch {
+      return url;
+    }
+}
+
+
+function buildVisualizationDocument(html, currentUrl, frontendUrl, uriPrefix, instanceUrl) {
     if (!html || typeof html !== 'string') {
       return '';
     }
@@ -160,7 +244,7 @@ function buildVisualizationDocument(html, currentUrl, frontendUrl) {
         }
 
         function rewriteToFrontend(url) {
-          if (!url) {
+          if (!url || typeof url !== 'string') {
             return url;
           }
 
@@ -171,10 +255,23 @@ function buildVisualizationDocument(html, currentUrl, frontendUrl) {
 
           try {
             var frontend = new URL(frontendBase);
-            var resolved = new URL(url, frontendBase);
-            var backendOrigin = safeOrigin(window.__visualizationBackendUrl);
+            var prefixes = [
+              window.__visualizationUriPrefix,
+              window.__visualizationInstanceUrl,
+              window.__visualizationBackendUrl
+            ].filter(Boolean);
 
-            if (backendOrigin && resolved.origin === backendOrigin) {
+            for (var i = 0; i < prefixes.length; i += 1) {
+              var normalized = prefixes[i].replace(/\\/+$/, '');
+              if (normalized && url.indexOf(normalized + '/') === 0) {
+                return frontend.origin + url.slice(normalized.length);
+              }
+            }
+
+            var resolved = new URL(url, frontendBase);
+            var knownOrigins = prefixes.map(safeOrigin).filter(Boolean);
+
+            if (knownOrigins.indexOf(resolved.origin) !== -1) {
               return frontend.origin + resolved.pathname + resolved.search + resolved.hash;
             }
 
@@ -182,7 +279,7 @@ function buildVisualizationDocument(html, currentUrl, frontendUrl) {
               return resolved.toString();
             }
 
-            if (url.startsWith('/')) {
+            if (url.indexOf('/') === 0) {
               return frontend.origin + url;
             }
 
@@ -199,18 +296,15 @@ function buildVisualizationDocument(html, currentUrl, frontendUrl) {
           }
 
           var rewritten = rewriteToFrontend(url);
-
-          try {
-            window.top.location.href = rewritten;
-          }
-          catch (error) {
-            parent.postMessage({ type: 'visualization:navigate', href: rewritten }, '*');
-          }
+          parent.postMessage({ type: 'visualization:navigate', href: rewritten }, '*');
         }
 
         window.__visualizationNavigateTop = navigateTop;
+        window.__visualizationRewriteToFrontend = rewriteToFrontend;
         window.__visualizationFrontendUrl = ${JSON.stringify(frontendUrl || '')};
         window.__visualizationBackendUrl = ${JSON.stringify(currentUrl || '')};
+        window.__visualizationUriPrefix = ${JSON.stringify(uriPrefix || '')};
+        window.__visualizationInstanceUrl = ${JSON.stringify(instanceUrl || '')};
 
         function findAncestor(node, predicate) {
           while (node) {
@@ -220,6 +314,30 @@ function buildVisualizationDocument(html, currentUrl, frontendUrl) {
             node = node.parentNode;
           }
           return null;
+        }
+
+        function extractHref(node) {
+          if (!node) {
+            return '';
+          }
+          if (node.getAttribute) {
+            var attr =
+              node.getAttribute('href') ||
+              node.getAttribute('xlink:href') ||
+              node.getAttribute('data-href');
+            if (attr) {
+              return attr;
+            }
+          }
+          if (node.href) {
+            if (typeof node.href === 'string') {
+              return node.href;
+            }
+            if (typeof node.href.baseVal === 'string' && node.href.baseVal) {
+              return node.href.baseVal;
+            }
+          }
+          return '';
         }
 
         function stopEvent(event) {
@@ -250,7 +368,7 @@ function buildVisualizationDocument(html, currentUrl, frontendUrl) {
           }
 
           var hrefNode = findAncestor(event.target, function(node) {
-            return node && node.getAttribute && (node.getAttribute('href') || node.getAttribute('xlink:href') || node.getAttribute('data-href'));
+            return Boolean(extractHref(node));
           });
 
           if (!hrefNode) {
@@ -258,8 +376,7 @@ function buildVisualizationDocument(html, currentUrl, frontendUrl) {
           }
 
           stopEvent(event);
-          var rawHref = hrefNode.getAttribute('href') || hrefNode.getAttribute('xlink:href') || hrefNode.getAttribute('data-href');
-          navigateTop(rawHref);
+          navigateTop(extractHref(hrefNode));
         }
 
         function handleSubmit(event) {
@@ -282,11 +399,38 @@ function buildVisualizationDocument(html, currentUrl, frontendUrl) {
     <div id="visualization-root">${bodyHtml}</div>
     <script>
       (function() {
+        var XLINK_NS = 'http://www.w3.org/1999/xlink';
+
         function prepareLinks() {
-          var anchors = document.querySelectorAll('a[href], [href], [xlink\\:href]');
-          for (var index = 0; index < anchors.length; index += 1) {
-            if (anchors[index].setAttribute) {
-              anchors[index].setAttribute('target', '_top');
+          var root = document.getElementById('visualization-root');
+          if (!root) {
+            return;
+          }
+          var rewrite = window.__visualizationRewriteToFrontend || function(u) { return u; };
+          var nodes = root.querySelectorAll('a, [href], [xlink\\:href], [data-href]');
+          for (var index = 0; index < nodes.length; index += 1) {
+            var el = nodes[index];
+            if (!el.setAttribute) {
+              continue;
+            }
+            el.setAttribute('target', '_top');
+            var rawHref = el.getAttribute('href');
+            if (rawHref) {
+              var nextHref = rewrite(rawHref);
+              if (nextHref !== rawHref) {
+                el.setAttribute('href', nextHref);
+              }
+            }
+            var rawXlink = el.getAttribute('xlink:href') || (el.getAttributeNS && el.getAttributeNS(XLINK_NS, 'href'));
+            if (rawXlink) {
+              var nextXlink = rewrite(rawXlink);
+              if (nextXlink !== rawXlink) {
+                if (el.setAttributeNS) {
+                  el.setAttributeNS(XLINK_NS, 'xlink:href', nextXlink);
+                } else {
+                  el.setAttribute('xlink:href', nextXlink);
+                }
+              }
             }
           }
         }
@@ -310,14 +454,22 @@ function buildVisualizationDocument(html, currentUrl, frontendUrl) {
         window.addEventListener('load', prepareLinks);
         window.addEventListener('resize', postHeight);
 
-        if (window.ResizeObserver) {
-          new ResizeObserver(postHeight).observe(document.getElementById('visualization-root'));
+        var rootEl = document.getElementById('visualization-root');
+        if (rootEl && window.ResizeObserver) {
+          new ResizeObserver(postHeight).observe(rootEl);
+        }
+        if (rootEl && window.MutationObserver) {
+          new MutationObserver(function() {
+            prepareLinks();
+            postHeight();
+          }).observe(rootEl, { childList: true, subtree: true });
         }
 
         setTimeout(postHeight, 100);
         setTimeout(postHeight, 500);
         setTimeout(postHeight, 1500);
         setTimeout(prepareLinks, 100);
+        setTimeout(prepareLinks, 500);
       })();
     </script>
   </body>
