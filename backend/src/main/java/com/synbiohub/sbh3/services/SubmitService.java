@@ -64,7 +64,7 @@ public class SubmitService {
                 resolveUserAuthToken(payload));
         prepare(payload);  // only runs for overwrite_merge == 1
         upload(payload);
-        return successResponse();
+        return successResponse(payload);
     }
 
     // -------------------------------------------------------------------------
@@ -224,8 +224,14 @@ public class SubmitService {
     // response / small helpers
     // -------------------------------------------------------------------------
 
-    private ResponseEntity<String> successResponse() {
+    private ResponseEntity<String> successResponse(SubmitPayload payload) {
+        boolean hasAttachments = !payload.getAttachmentFiles().isEmpty();
+        boolean hasDesigns = !payload.getSbolFiles().isEmpty();
+        String submissionType = hasAttachments
+                ? (hasDesigns ? "mixed" : "attachment")
+                : (hasDesigns ? "design" : "collection");
         return ResponseEntity.ok()
+                .header("X-Submission-Type", submissionType)
                 .contentType(MediaType.parseMediaType("text/plain; charset=UTF-8"))
                 .body("Successfully uploaded");
     }
