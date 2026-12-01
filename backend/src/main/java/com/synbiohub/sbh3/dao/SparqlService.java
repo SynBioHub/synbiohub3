@@ -8,16 +8,26 @@ import com.synbiohub.sbh3.utils.ConfigUtil;
 import com.synbiohub.sbh3.utils.JsonUtil;
 import com.synbiohub.sbh3.utils.StringUtil;
 import lombok.RequiredArgsConstructor;
+import org.springframework.http.HttpEntity;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpMethod;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
 import org.springframework.security.authentication.AnonymousAuthenticationToken;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
+import org.springframework.web.client.RestTemplate;
 
 import java.io.IOException;
 import java.nio.file.Path;
+import java.util.Collection;
 import java.util.HashMap;
+import java.util.HashSet;
+import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 import java.util.stream.Collectors;
 
 @RequiredArgsConstructor
@@ -154,6 +164,102 @@ public class SparqlService {
 
     public String read(String url, String uri, String query) throws IOException {
         return sparqlRepository.executeReadQuery(url, uri, query);
+    }
+
+    /**
+     * Returns the subset of {@code uris} that appear as a subject in any of {@code graphUris}
+     * in the local Virtuoso store. Batched with {@code VALUES} to avoid one round-trip per URI.
+     */
+    public Set<String> findExistingSubjects(Collection<String> uris,
+                                            Collection<String> graphUris) throws IOException {
+        Set<String> existing = new HashSet<>();
+        List<String> validUris = filterValidUris(uris);
+        if (validUris.isEmpty()) {
+            return existing;
+        }
+        String fromClause = graphUris == null ? "" : graphUris.stream()
+                .filter(g -> g != null && !g.isBlank())
+                .distinct()
+                .map(g -> "FROM <" + g + ">")
+                .collect(Collectors.joining("\n"));
+
+        int batchSize = 50;
+        for (int i = 0; i < validUris.size(); i += batchSize) {
+            List<String> batch = validUris.subList(i, Math.min(i + batchSize, validUris.size()));
+            String values = batch.stream().map(u -> "<" + u + ">").collect(Collectors.joining(" "));
+            String query = "SELECT DISTINCT ?s\n"
+                    + fromClause + "\n"
+                    + "WHERE {\n"
+                    + "  VALUES ?s { " + values + " }\n"
+                    + "  ?s ?p ?o .\n"
+                    + "}";
+            String raw = read(sparqlQueryUrl(), "", query);
+            collectSubjectBindings(raw, existing);
+        }
+        return existing;
+    }
+
+    /**
+     * Returns the subset of {@code uris} that appear as a subject in a remote Web of Registries
+     * SynBioHub instance's public graph via its {@code /sparql} endpoint.
+     */
+    public Set<String> findExistingRemoteSubjects(String registryBaseUrl,
+                                                  String remoteDefaultGraph,
+                                                  Collection<String> uris) throws IOException {
+        Set<String> existing = new HashSet<>();
+        List<String> validUris = filterValidUris(uris);
+        if (validUris.isEmpty() || registryBaseUrl == null || registryBaseUrl.isBlank()) {
+            return existing;
+        }
+        String base = registryBaseUrl.endsWith("/")
+                ? registryBaseUrl.substring(0, registryBaseUrl.length() - 1)
+                : registryBaseUrl;
+        String endpoint = base + "/sparql?default-graph-uri={default-graph-uri}&query={query}";
+
+        RestTemplate restTemplate = new RestTemplate();
+        HttpHeaders headers = new HttpHeaders();
+        headers.setAccept(List.of(
+                MediaType.parseMediaType("application/sparql-results+json"),
+                MediaType.APPLICATION_JSON));
+
+        int batchSize = 50;
+        for (int i = 0; i < validUris.size(); i += batchSize) {
+            List<String> batch = validUris.subList(i, Math.min(i + batchSize, validUris.size()));
+            String values = batch.stream().map(u -> "<" + u + ">").collect(Collectors.joining(" "));
+            String query = "SELECT DISTINCT ?s WHERE { VALUES ?s { " + values + " } ?s ?p ?o . }";
+            Map<String, String> params = new HashMap<>();
+            params.put("default-graph-uri", remoteDefaultGraph);
+            params.put("query", query);
+            ResponseEntity<String> response = restTemplate.exchange(
+                    endpoint, HttpMethod.GET, new HttpEntity<>(headers), String.class, params);
+            if (response.getBody() != null && !response.getBody().isBlank()) {
+                collectSubjectBindings(response.getBody(), existing);
+            }
+        }
+        return existing;
+    }
+
+    private static List<String> filterValidUris(Collection<String> uris) {
+        if (uris == null || uris.isEmpty()) {
+            return List.of();
+        }
+        return uris.stream()
+                .filter(u -> u != null && !u.isBlank()
+                        && !u.contains("<") && !u.contains(">") && !u.matches(".*\\s.*"))
+                .distinct()
+                .toList();
+    }
+
+    private void collectSubjectBindings(String rawJson, Set<String> out) throws IOException {
+        JsonNode bindings = objectMapper.readTree(rawJson).path("results").path("bindings");
+        if (bindings.isArray()) {
+            for (JsonNode row : bindings) {
+                String s = row.path("s").path("value").asText(null);
+                if (s != null) {
+                    out.add(s);
+                }
+            }
+        }
     }
 
     /**

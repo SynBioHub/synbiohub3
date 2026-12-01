@@ -3,6 +3,7 @@ package com.synbiohub.sbh3.services;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
+import com.synbiohub.sbh3.dao.SparqlService;
 import com.synbiohub.sbh3.submit.SubmitPayload;
 import com.synbiohub.sbh3.utils.ConfigUtil;
 import com.synbiohub.sbh3.utils.FileUtil;
@@ -42,6 +43,7 @@ public class SbolService {
 
     private final CollectionService collectionService;
     private final UserService userService;
+    private final SparqlService sparqlService;
     private final ObjectMapper objectMapper;
 
     /**
@@ -159,7 +161,6 @@ public class SbolService {
         boolean requireComplete = ConfigUtil.get("requireComplete").asBoolean(false);
         boolean requireCompliant = ConfigUtil.get("requireCompliant").asBoolean(false);
         boolean enforceBestPractices = ConfigUtil.get("requireBestPractice").asBoolean(false);
-        List<String> registryPrefixes = new ArrayList<>(webOfRegistriesMap.keySet());
 
         StringBuilder readLog = new StringBuilder();
         SBOLDocument composite = payload.getSbolDocument();
@@ -208,12 +209,16 @@ public class SbolService {
                 failReadSbol(readLog.toString(), errorLog);
             }
 
-            // Registry URIs are removed from the document but remembered for collection membership.
-            stripRegistryTopLevels(individual, registryPrefixes, payload);
+            // Registry URIs are validated against WoR/local rules before URI rewriting.
+            List<TopLevel> preservedOwnTopLevels =
+                    stripRegistryTopLevels(individual, webOfRegistriesMap, payload, databasePrefix);
 
             try {
                 individual = rewriteIndividualUris(individual, uriPrefix, version, databasePrefix);
                 composite.createCopy(individual);
+                for (TopLevel preserved : preservedOwnTopLevels) {
+                    composite.createCopy(preserved);
+                }
             } catch (Exception e) {
                 StringWriter sw = new StringWriter();
                 e.printStackTrace(new PrintWriter(sw));
@@ -409,28 +414,182 @@ public class SbolService {
     }
 
     /**
-     * Removes top-levels that belong to a configured web-of-registries prefix.
-     * Their URIs are recorded so they can be re-added as collection members later.
+     * Validates and strips top-levels matching a configured web-of-registries prefix:
+     * <ul>
+     *   <li>Private URIs ({@code /user/...}) on a remote WoR or belonging to another user on the
+     *       local registry are immediately rejected with 403 without checking existence.</li>
+     *   <li>Private URIs in the submitter's own local graph must exist (otherwise 400). If they
+     *       exist, {@code overwrite_merge} is checked: mode {@code 0} rejects with 409; modes
+     *       {@code 1}/{@code 2}/{@code 3} return them to be preserved at their original URIs for
+     *       overwrite or merge handling.</li>
+     *   <li>Public URIs on local or remote WoR registries must exist in the registry's public
+     *       graph (otherwise 400); existing ones are stripped and recorded in
+     *       {@code urisFoundInSynBioHub}.</li>
+     * </ul>
      */
-    private void stripRegistryTopLevels(SBOLDocument individual,
-                                               List<String> registryPrefixes,
-                                               SubmitPayload payload) {
+    private List<TopLevel> stripRegistryTopLevels(SBOLDocument individual,
+                                          Map<String, String> webOfRegistriesMap,
+                                          SubmitPayload payload,
+                                          String databasePrefix) throws IOException {
+        String normalizedLocalPrefix = stripTrailingSlash(databasePrefix);
+        String submitter = payload.getCreatedBy();
+
+        List<TopLevel> ownPrivateCandidates = new ArrayList<>();
+        List<TopLevel> localPublicCandidates = new ArrayList<>();
+        Map<String, List<TopLevel>> remotePublicCandidatesByRegistry = new LinkedHashMap<>();
+
         for (TopLevel topLevel : new ArrayList<>(individual.getTopLevels())) {
             String identity = topLevel.getIdentity().toString();
-            for (String registry : registryPrefixes) {
-                if (identity.startsWith(registry)) {
-                    log.debug("Found and removed registry object: {}", identity);
-                    payload.getUrisFoundInSynBioHub().add(identity);
-                    try {
-                        individual.removeTopLevel(topLevel);
-                    } catch (SBOLValidationException e) {
-                        throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
-                                "Failed to remove registry object: " + e.getMessage());
-                    }
-                    break;
+            for (Map.Entry<String, String> entry : webOfRegistriesMap.entrySet()) {
+                String registry = entry.getKey();
+                if (!identity.startsWith(registry)) {
+                    continue;
                 }
+                String normalizedRegistry = stripTrailingSlash(registry);
+                boolean isLocalRegistry = !normalizedLocalPrefix.isEmpty()
+                        && normalizedRegistry.equals(normalizedLocalPrefix);
+                String relativePath = identity.substring(normalizedRegistry.length());
+
+                if (relativePath.startsWith("/user/")) {
+                    String uriOwner = extractUserSegment(relativePath);
+                    if (!isLocalRegistry || submitter == null || !submitter.equals(uriOwner)) {
+                        throw new ResponseStatusException(HttpStatus.FORBIDDEN,
+                                "Cannot submit URI \"" + identity + "\": this URI belongs to another user.");
+                    }
+                    ownPrivateCandidates.add(topLevel);
+                } else if (isLocalRegistry) {
+                    localPublicCandidates.add(topLevel);
+                } else {
+                    remotePublicCandidatesByRegistry
+                            .computeIfAbsent(registry, k -> new ArrayList<>())
+                            .add(topLevel);
+                }
+                break;
             }
         }
+
+        List<TopLevel> preservedOwnTopLevels = new ArrayList<>();
+        if (!ownPrivateCandidates.isEmpty()) {
+            String userGraph = resolveSubmitterGraphUri(submitter);
+            List<String> candidateUris = ownPrivateCandidates.stream()
+                    .map(t -> t.getIdentity().toString())
+                    .toList();
+            Set<String> existingUris = userGraph.isBlank()
+                    ? Set.of()
+                    : sparqlService.findExistingSubjects(candidateUris, List.of(userGraph));
+
+            String mode = payload.getOverwriteMerge();
+            boolean allowOverwriteOrMerge = "1".equals(mode) || "2".equals(mode) || "3".equals(mode);
+
+            for (TopLevel topLevel : ownPrivateCandidates) {
+                String identity = topLevel.getIdentity().toString();
+                if (!existingUris.contains(identity)) {
+                    throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                            "Cannot submit URI \"" + identity
+                                    + "\": this private object does not exist in your graph.");
+                }
+                if (!allowOverwriteOrMerge) {
+                    throw new ResponseStatusException(HttpStatus.CONFLICT,
+                            "Cannot submit URI \"" + identity
+                                    + "\": object already exists in your graph and overwrite is not enabled.");
+                }
+                removeTopLevelFromIndividual(individual, topLevel);
+                preservedOwnTopLevels.add(topLevel);
+            }
+        }
+
+        if (!localPublicCandidates.isEmpty()) {
+            String defaultGraph = ConfigUtil.get("defaultGraph").asText("");
+            List<String> candidateUris = localPublicCandidates.stream()
+                    .map(t -> t.getIdentity().toString())
+                    .toList();
+            Set<String> existingUris = defaultGraph.isBlank()
+                    ? Set.of()
+                    : sparqlService.findExistingSubjects(candidateUris, List.of(defaultGraph));
+
+            for (TopLevel topLevel : localPublicCandidates) {
+                String identity = topLevel.getIdentity().toString();
+                if (!existingUris.contains(identity)) {
+                    throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                            "Cannot submit URI \"" + identity
+                                    + "\": this public object does not exist in this registry.");
+                }
+                removeRegistryTopLevel(individual, topLevel, payload);
+            }
+        }
+
+        for (Map.Entry<String, List<TopLevel>> entry : remotePublicCandidatesByRegistry.entrySet()) {
+            String registryPrefix = entry.getKey();
+            String registryBaseUrl = webOfRegistriesMap.get(registryPrefix);
+            String remoteDefaultGraph = stripTrailingSlash(registryPrefix) + "/public";
+            List<TopLevel> candidates = entry.getValue();
+            List<String> candidateUris = candidates.stream()
+                    .map(t -> t.getIdentity().toString())
+                    .toList();
+            Set<String> existingUris;
+            try {
+                existingUris = sparqlService.findExistingRemoteSubjects(
+                        registryBaseUrl, remoteDefaultGraph, candidateUris);
+            } catch (Exception e) {
+                log.warn("Failed to verify public URIs against remote registry {}", registryPrefix, e);
+                throw new ResponseStatusException(HttpStatus.BAD_GATEWAY,
+                        "Failed to verify public URI(s) against registry " + registryPrefix + ": " + e.getMessage());
+            }
+
+            for (TopLevel topLevel : candidates) {
+                String identity = topLevel.getIdentity().toString();
+                if (!existingUris.contains(identity)) {
+                    throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                            "Cannot submit URI \"" + identity
+                                    + "\": this public object does not exist in " + registryPrefix + ".");
+                }
+                removeRegistryTopLevel(individual, topLevel, payload);
+            }
+        }
+
+        return preservedOwnTopLevels;
+    }
+
+    private String resolveSubmitterGraphUri(String username) throws IOException {
+        if (username == null || username.isBlank()) {
+            return "";
+        }
+        var user = userService.getUserByUsername(username);
+        if (user != null && user.getGraphUri() != null && !user.getGraphUri().isBlank()) {
+            return user.getGraphUri();
+        }
+        String graphPrefix = ConfigUtil.get("graphPrefix").asText("");
+        return graphPrefix.isBlank() ? "" : graphPrefix + "user/" + username;
+    }
+
+    private void removeRegistryTopLevel(SBOLDocument individual, TopLevel topLevel, SubmitPayload payload) {
+        String identity = topLevel.getIdentity().toString();
+        log.debug("Found and removed registry object: {}", identity);
+        payload.getUrisFoundInSynBioHub().add(identity);
+        removeTopLevelFromIndividual(individual, topLevel);
+    }
+
+    private void removeTopLevelFromIndividual(SBOLDocument individual, TopLevel topLevel) {
+        try {
+            individual.removeTopLevel(topLevel);
+        } catch (SBOLValidationException e) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                    "Failed to remove registry object: " + e.getMessage());
+        }
+    }
+
+    private static String extractUserSegment(String relativePath) {
+        // relativePath starts with "/user/"
+        int start = "/user/".length();
+        int slash = relativePath.indexOf('/', start);
+        return slash > start ? relativePath.substring(start, slash) : relativePath.substring(start);
+    }
+
+    private static String stripTrailingSlash(String value) {
+        if (value == null) {
+            return "";
+        }
+        return value.endsWith("/") ? value.substring(0, value.length() - 1) : value;
     }
 
     /** Assigns submission URI prefix/version and fixes attachment download sources after rewrite. */
