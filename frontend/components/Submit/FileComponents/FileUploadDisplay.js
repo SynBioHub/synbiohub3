@@ -79,6 +79,12 @@ export default function FileUploadDisplay(properties) {
               color="#A99C0F"
             />
             <span className={styles.filename}>{properties.file.name}</span>
+            {properties.isAttachment && properties.file.status === 'successful' && (
+              <span> — Uploaded as attachment</span>
+            )}
+            {properties.file.submissionType === 'mixed' && properties.file.status === 'successful' && (
+              <span> — Uploaded as designs and attachments</span>
+            )}
           </div>
           {icon}
         </div>

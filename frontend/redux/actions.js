@@ -499,6 +499,18 @@ async function uploadFiles(
         payload: convertedFiles
       })
 
+      const submissionType = response.headers && response.headers['x-submission-type'];
+      filesUploading[fileIndex].submissionType = submissionType;
+      if (submissionType === 'attachment') {
+        // Classification comes from the server, which also inspects file contents.
+        dispatch({
+          type: types.ATTACHMENTSUPLOADING,
+          payload: [...getState().submit.attachmentsUploading, { ...filesUploading[fileIndex] }]
+        });
+        filesUploading.splice(fileIndex, 1);
+        fileIndex -= 1;
+      }
+
     } else {
       if (response) {
         var fileErrorMessages = await response.text();
@@ -576,100 +588,53 @@ function retrieveConvertedFile(dispatch, getState, filename) {
 
 
 export const addAttachments = (files, uri) => async (dispatch, getState) => {
-  var newFailedFiles = getState().submit.failedFiles;
-  for (const file of files) {
-    newFailedFiles = newFailedFiles.filter(failedFile => failedFile !== file);
-    file.status = 'uploading';
-    file.errors = [];
-  }
-  dispatch({ type: types.FAILEDFILES, payload: newFailedFiles });
+  if (!files.length || getState().submit.submitting) return;
+
+  const uploading = files.map(file => ({ ...file, status: 'uploading', errors: [] }));
+  const remainingFailedFiles = getState().submit.failedFiles.filter(file => !files.includes(file));
+  const previousAttachments = getState().submit.attachmentsUploading;
+  dispatch({ type: types.FAILEDFILES, payload: remainingFailedFiles });
   dispatch({
     type: types.ATTACHMENTSUPLOADING,
-    payload: [...getState().submit.attachmentsUploading, ...files]
+    payload: [...previousAttachments, ...uploading]
   });
-
   dispatch({ type: types.SUBMITTING, payload: true });
 
-  var zip = new JSZip();
-  for (const file of files) {
-    zip.file(file.file.name, file.file);
+  // Keep attachment retry results separate from the original design submission.
+  // Calling submit() here would reset those results and display the transport ZIP.
+  try {
+    const zip = new JSZip();
+    for (const file of files) zip.file(file.file.name, file.file);
+    const zipped = await zip.generateAsync({ type: 'blob' });
+    const form = new FormData();
+    form.append('rootCollections', uri);
+    form.append('file', new File([zipped], 'attachments.zip', { type: 'application/zip' }));
+    form.append('overwrite_merge', 3);
+    form.append('attachmentsOnly', 'true');
+    await axios.post(`${publicRuntimeConfig.backend}/submit`, form, {
+      headers: {
+        Accept: 'text/plain; charset=UTF-8',
+        'X-authorization': getState().user.token
+      }
+    });
+    dispatch({
+      type: types.ATTACHMENTSUPLOADING,
+      payload: [...previousAttachments, ...uploading.map(file => ({ ...file, status: 'successful' }))]
+    });
+  } catch (error) {
+    const body = error.response && error.response.data;
+    const errors = Array.isArray(body) ? body : [
+      typeof body === 'string' && body ? body : error.message || 'Attachment upload failed'
+    ];
+    dispatch({ type: types.ATTACHMENTSUPLOADING, payload: previousAttachments });
+    dispatch({
+      type: types.FAILEDFILES,
+      payload: [...remainingFailedFiles, ...uploading.map(file => ({ ...file, status: 'failed', errors }))]
+    });
+  } finally {
+    dispatch({ type: types.FILEFAILED, payload: getState().submit.failedFiles.length > 0 });
+    dispatch({ type: types.SUBMITTING, payload: false });
   }
-  const zipped = await zip.generateAsync({ type: 'blob' });
-  const attachmentArchive = new File([zipped], 'attachments.zip', {
-    type: 'application/zip'
-  });
-
-  // const token = getState().user.token;
-
-  // const url = `${publicRuntimeConfig.backend}/submit`;
-  // const headers = {
-  //   Accept: 'text/plain; charset=UTF-8',
-  //   'X-authorization': token
-  // };
-
-  dispatch(
-    submit(
-      uri,
-      attachmentArchive,
-      1,
-      false,
-      null,
-      false,
-      true
-    )
-  );
-
-  // const form = new FormData();
-  // form.append('rootCollections', uri);
-  // form.append('file', zipped);
-  // form.append('overwrite_merge', 2);
-
-
-  // let response;
-
-  // try {
-  //   response = await axios.post(url, form, { headers });
-  // } catch (error) {
-  //   if (error.response) {
-  //     console.error('Error:', error.message);
-  //   }
-  // }
-
-  // if (response && response.status === 200) {
-  //   for (var index = 0; index < files.length; index++)
-  //     files[index].status = 'successful';
-  // } else {
-  //   var fileErrorMessages = await response.data;
-  //   fileErrorMessages =
-  //     fileErrorMessages.charAt(0) !== '['
-  //       ? [fileErrorMessages]
-  //       : JSON.parse(fileErrorMessages);
-  //   const newFailedFiles = getState().submit.failedFiles;
-  //   for (var fileIndex = 0; fileIndex < files.length; fileIndex++) {
-  //     const file = files[fileIndex];
-  //     file.status = 'failed';
-  //     file.errors = fileErrorMessages;
-  //     newFailedFiles.push(file);
-  //     files.splice(fileIndex, 1);
-  //     fileIndex -= 1;
-  //   }
-  //   dispatch({ type: types.FILEFAILED, payload: true });
-  //   dispatch({
-  //     type: types.FAILEDFILES,
-  //     payload: [...newFailedFiles]
-  //   });
-  // }
-
-  // dispatch({
-  //   type: types.ATTACHMENTSUPLOADING,
-  //   payload: [...getState().submit.attachmentsUploading]
-  // });
-  // if (getState().submit.failedFiles.length === 0)
-  //   dispatch({ type: types.FILEFAILED, payload: false });
-  // dispatch({
-  //   type: types.SUBMITTING,
-  //   payload: false
-  // });
 };
 
 export const createCollection =
