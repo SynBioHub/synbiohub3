@@ -100,12 +100,20 @@ export default function Members(properties) {
     limit: ' LIMIT 10000 '
   };
 
+  const publicGraph = theme.uriPrefix
+    ? `${theme.uriPrefix.replace(/\/$/, '')}/public`
+    : '';
+
   if (token && !isPublic && !properties.uri.endsWith("/share")) {
-    parameters.from = "FROM <" + privateGraph + ">";
+    parameters.from = publicGraph
+      ? `FROM <${publicGraph}> FROM <${privateGraph}>`
+      : `FROM <${privateGraph}>`;
   } else if (properties.uri.endsWith("/share")) {
     const parts = properties.uri.split('/');
     const fromPart = parts.slice(0, 5).join('/');
-    parameters.from = "FROM <" + fromPart + ">";
+    parameters.from = publicGraph
+      ? `FROM <${publicGraph}> FROM <${fromPart}>`
+      : `FROM <${fromPart}>`;
     const collectionPart = parts.slice(0, 8).join('/');
     parameters.collection = collectionPart;
   }
@@ -156,15 +164,11 @@ export default function Members(properties) {
     }
   }, [properties.refreshMembers, mutate]);
 
-  const publicPrefix =  theme.uriPrefix + 'public/';
-
-
   const { filters, mutate: refreshFilters } = useFilters(
     getTypesRoles,
-    { uri: properties.uri },
+    { uri: parameters.collection, from: parameters.from },
     dispatch,
-    token ? token : undefined,
-    !properties.uri.includes(publicPrefix) ? privateGraph : undefined
+    token ? token : undefined
   );
 
   const refreshMemberData = () => Promise.all([

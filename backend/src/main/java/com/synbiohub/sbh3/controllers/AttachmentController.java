@@ -72,12 +72,6 @@ public class AttachmentController {
         return new ResponseEntity<>(HttpStatus.OK);
     }
 
-    @Operation(summary = "Download attachment (Unimplemented)", description = "Returns the source for an attachment to the specified URI. Currently an empty stub.", deprecated = true)
-    @GetMapping(value = "/download") 
-    public String download() {
-        return null;
-    }
-
     @GetMapping(value = {
             "/user/{username}/{collectionId}/{displayId}/{version}/download",
             "/public/{collectionId}/{displayId}/{version}/download"

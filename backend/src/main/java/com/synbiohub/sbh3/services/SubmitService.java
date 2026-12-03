@@ -152,6 +152,111 @@ public class SubmitService {
     }
 
     /**
+     * Remove a single object and all references to it (SBH1 {@code actions/remove}).
+     */
+    public ResponseEntity<String> removeObject(
+            boolean isPublic, String userId, String collectionId, String displayId, String version)
+            throws IOException {
+        String prefix = ConfigUtil.get("databasePrefix").asText();
+        String objectUri = isPublic
+                ? prefix + "public/" + collectionId + "/" + displayId + "/" + version
+                : prefix + "user/" + userId + "/" + collectionId + "/" + displayId + "/" + version;
+        return removeObjectByUri(objectUri, isPublic);
+    }
+
+    public ResponseEntity<String> removeObject(String rawUri) throws IOException {
+        String objectUri = normalizeObjectUri(rawUri);
+        if (objectUri == null || objectUri.isBlank()) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Must provide URI of object to remove");
+        }
+        String prefix = ConfigUtil.get("databasePrefix").asText();
+        boolean isPublic = objectUri.startsWith(prefix + "public/");
+        return removeObjectByUri(objectUri, isPublic);
+    }
+
+    private ResponseEntity<String> removeObjectByUri(String objectUri, boolean isPublic) throws IOException {
+        if (!isValidSparqlIri(objectUri)) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid object URI");
+        }
+
+        if (isPublic) {
+            var enabled = ConfigUtil.get("removePublicEnabled");
+            if (enabled == null || !enabled.asBoolean()) {
+                throw new ResponseStatusException(HttpStatus.FORBIDDEN,
+                        "Removing public objects is not allowed");
+            }
+        }
+
+        if (!Boolean.TRUE.equals(userService.isOwnedBy(objectUri))) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN,
+                    "Not authorized to remove this object");
+        }
+
+        String graphUri = sparqlService.resolveGraphUriForTopLevel(objectUri);
+        Map<String, String> params = Map.of("uri", objectUri);
+        sparqlService.delete(params, graphUri);
+        sparqlService.deleteReferences(params, graphUri);
+
+        if (ConfigUtil.get("useSBOLExplorer").asBoolean(false)) {
+            notifyExplorerRemoveObject(objectUri);
+        }
+
+        return ResponseEntity.ok()
+                .contentType(MediaType.parseMediaType("text/plain; charset=UTF-8"))
+                .body("Success");
+    }
+
+    private static String normalizeObjectUri(String rawUri) throws IOException {
+        if (rawUri == null) {
+            return null;
+        }
+        String uri = rawUri.trim();
+        if (uri.isEmpty()) {
+            return uri;
+        }
+        String databasePrefix = ConfigUtil.get("databasePrefix").asText();
+        var instanceUrlNode = ConfigUtil.get("instanceUrl");
+        if (instanceUrlNode != null) {
+            String instanceUrl = instanceUrlNode.asText();
+            if (!instanceUrl.isEmpty() && uri.startsWith(instanceUrl)) {
+                String remainder = uri.substring(instanceUrl.length());
+                if (databasePrefix.endsWith("/") && remainder.startsWith("/")) {
+                    remainder = remainder.substring(1);
+                }
+                uri = databasePrefix + remainder;
+            }
+        }
+        if (uri.startsWith("/public/") || uri.startsWith("/user/")) {
+            uri = databasePrefix + uri.substring(1);
+        }
+        return uri;
+    }
+
+    private static boolean isValidSparqlIri(String uri) {
+        for (int i = 0; i < uri.length(); i++) {
+            char c = uri.charAt(i);
+            if (Character.isWhitespace(c) || c == '<' || c == '>' || c == '"' || c == '{' || c == '}') {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    private void notifyExplorerRemoveObject(String objectUri) throws IOException {
+        String endpoint = ConfigUtil.get("SBOLExplorerEndpoint").asText();
+        if (!endpoint.endsWith("/")) {
+            endpoint += "/";
+        }
+        String url = endpoint + "incrementalremove?subject="
+                + URLEncoder.encode(objectUri, StandardCharsets.UTF_8);
+        try {
+            new RestTemplate().getForEntity(url, String.class);
+        } catch (Exception e) {
+            log.warn("SBOLExplorer incrementalremove failed", e);
+        }
+    }
+
+    /**
      * Overwrite mode: stagger-delete all objects under the collection URI prefix, then remove
      * the collection itself. Mirrors {@code submit.js} after prepareSubmission succeeds.
      */
