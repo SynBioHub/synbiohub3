@@ -1,7 +1,9 @@
 const query = `PREFIX sbol: <http://sbols.org/v2#>
 PREFIX dcterms: <http://purl.org/dc/terms/>
 
-SELECT distinct ?uri WHERE {
+SELECT distinct ?uri
+$from
+WHERE {
  <$uri> sbol:member ?member .
 {
   ?member a ?uri .

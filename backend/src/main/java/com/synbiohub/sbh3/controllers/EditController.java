@@ -1,14 +1,11 @@
 package com.synbiohub.sbh3.controllers;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
 import com.synbiohub.sbh3.services.EditService;
-import jakarta.servlet.http.HttpServletRequest;
 import lombok.RequiredArgsConstructor;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.tags.Tag;
-import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
@@ -155,39 +152,102 @@ public class EditController {
         return editService.removeField(true, null, collectionId, displayId, version, field, body);
     }
 
-    @Operation(summary = "Edit field (Unimplemented)", description = "Deprecated stub; use …/edit/{field} on the object URL.", deprecated = true)
-    @PostMapping(value = "/editField")
-    @ResponseBody
-    public ResponseEntity<String> editField(@RequestParam Map<String, String> allParams, @RequestHeader("X-authorization") String xauth, HttpServletRequest request) throws JsonProcessingException {
-        return new ResponseEntity<>(HttpStatus.OK);
+    @Operation(summary = "Add object to collection", description = "Adds a private object as a member of a collection owned by the authenticated user.")
+    @ApiResponse(responseCode = "200", description = "Member added to collection successfully")
+    @ApiResponse(responseCode = "400", description = "Missing/invalid URI or self-membership")
+    @ApiResponse(responseCode = "403", description = "Not authorized to add to the target collection")
+    @PreAuthorize(USER_AUTH)
+    @PostMapping(value = "/user/{userId}/{collectionId}/{displayId}/{version}/addToCollection", produces = "text/plain;charset=UTF-8")
+    public ResponseEntity<String> addUserObjectToCollection(
+            @PathVariable String userId,
+            @PathVariable String collectionId,
+            @PathVariable String displayId,
+            @PathVariable String version,
+            @RequestParam(value = "collections", required = false) String collections) throws IOException {
+        return editService.addToCollection(false, userId, collectionId, displayId, version, collections);
     }
 
-    @Operation(summary = "Add field (Unimplemented)", description = "Currently an empty stub.", deprecated = true)
-    @PostMapping(value = "/addField")
-    @ResponseBody
-    public ResponseEntity<String> addField(@RequestParam Map<String, String> allParams, @RequestHeader("X-authorization") String xauth, HttpServletRequest request) throws JsonProcessingException {
-        return new ResponseEntity<>(HttpStatus.OK);
+    @Operation(summary = "Add public object to collection", description = "Adds a public object as a member of a collection owned by the authenticated user.")
+    @ApiResponse(responseCode = "200", description = "Member added to collection successfully")
+    @ApiResponse(responseCode = "400", description = "Missing/invalid URI or self-membership")
+    @ApiResponse(responseCode = "403", description = "Not authorized to add to the target collection")
+    @PreAuthorize(USER_AUTH)
+    @PostMapping(value = "/public/{collectionId}/{displayId}/{version}/addToCollection", produces = "text/plain;charset=UTF-8")
+    public ResponseEntity<String> addPublicObjectToCollection(
+            @PathVariable String collectionId,
+            @PathVariable String displayId,
+            @PathVariable String version,
+            @RequestParam(value = "collections", required = false) String collections) throws IOException {
+        return editService.addToCollection(true, null, collectionId, displayId, version, collections);
     }
 
-    @Operation(summary = "Remove field (Unimplemented)", description = "Currently an empty stub.", deprecated = true)
-    @PostMapping(value = "/removeField")
-    @ResponseBody
-    public ResponseEntity<String> removeField(@RequestParam Map<String, String> allParams, @RequestHeader("X-authorization") String xauth, HttpServletRequest request) throws JsonProcessingException {
-        return new ResponseEntity<>(HttpStatus.OK);
+    @Operation(summary = "Add to collection (flat)", description = "Adds the member specified by uri to the collection specified by collections.")
+    @ApiResponse(responseCode = "200", description = "Member added to collection successfully")
+    @ApiResponse(responseCode = "400", description = "Missing/invalid URI or self-membership")
+    @ApiResponse(responseCode = "403", description = "Not authorized to add to the target collection")
+    @PreAuthorize(USER_AUTH)
+    @PostMapping(value = "/addToCollection", produces = "text/plain;charset=UTF-8")
+    public ResponseEntity<String> addToCollection(
+            @Parameter(description = "Key/value pairs including uri and collections") @RequestParam Map<String, String> allParams)
+            throws IOException {
+        return editService.addToCollection(allParams.get("uri"), allParams.get("collections"));
     }
 
-    @Operation(summary = "Add to collection (Unimplemented)", description = "Currently an empty stub.", deprecated = true)
-    @PostMapping(value = "/addToCollection")
-    @ResponseBody
-    public ResponseEntity<String> addToCollection(@RequestParam Map<String, String> allParams, @RequestHeader("X-authorization") String xauth, HttpServletRequest request) throws JsonProcessingException {
-        return new ResponseEntity<>(HttpStatus.OK);
+    @Operation(summary = "Remove member from private collection", description = "Removes a single sbol:member link from a private collection owned by the authenticated user.")
+    @ApiResponse(responseCode = "200", description = "Membership removed successfully")
+    @ApiResponse(responseCode = "400", description = "Missing or invalid member URI")
+    @ApiResponse(responseCode = "403", description = "Not authorized to modify this collection")
+    @PreAuthorize(USER_AUTH)
+    @PostMapping(value = "/user/{userId}/{collectionId}/{displayId}/{version}/removeMembership", produces = "text/plain;charset=UTF-8")
+    public ResponseEntity<String> removeUserMembership(
+            @PathVariable String userId,
+            @PathVariable String collectionId,
+            @PathVariable String displayId,
+            @PathVariable String version,
+            @RequestParam Map<String, String> allParams,
+            @RequestBody(required = false) Map<String, String> body) throws IOException {
+        return editService.removeMembership(false, userId, collectionId, displayId, version,
+                paramOrBody(allParams, body, "member"));
     }
 
-    @Operation(summary = "Remove membership (Unimplemented)", description = "Currently an empty stub.", deprecated = true)
-    @PostMapping(value = "/removeMembership")
-    @ResponseBody
-    public ResponseEntity<String> removeMembership(@RequestParam Map<String, String> allParams, @RequestHeader("X-authorization") String xauth, HttpServletRequest request) throws JsonProcessingException {
-        return new ResponseEntity<>(HttpStatus.OK);
+    @Operation(summary = "Remove member from public collection", description = "Removes a single sbol:member link from a public collection (requires removePublicEnabled and ownership).")
+    @ApiResponse(responseCode = "200", description = "Membership removed successfully")
+    @ApiResponse(responseCode = "400", description = "Missing or invalid member URI")
+    @ApiResponse(responseCode = "403", description = "Forbidden")
+    @PreAuthorize(USER_AUTH)
+    @PostMapping(value = "/public/{collectionId}/{displayId}/{version}/removeMembership", produces = "text/plain;charset=UTF-8")
+    public ResponseEntity<String> removePublicMembership(
+            @PathVariable String collectionId,
+            @PathVariable String displayId,
+            @PathVariable String version,
+            @RequestParam Map<String, String> allParams,
+            @RequestBody(required = false) Map<String, String> body) throws IOException {
+        return editService.removeMembership(true, null, collectionId, displayId, version,
+                paramOrBody(allParams, body, "member"));
+    }
+
+    @Operation(summary = "Remove membership (flat)", description = "Removes a member specified by member from the collection specified by uri.")
+    @ApiResponse(responseCode = "200", description = "Membership removed successfully")
+    @ApiResponse(responseCode = "400", description = "Missing or invalid URI")
+    @ApiResponse(responseCode = "403", description = "Forbidden")
+    @PreAuthorize(USER_AUTH)
+    @PostMapping(value = "/removeMembership", produces = "text/plain;charset=UTF-8")
+    public ResponseEntity<String> removeMembership(
+            @RequestParam Map<String, String> allParams,
+            @RequestBody(required = false) Map<String, String> body) throws IOException {
+        return editService.removeMembership(
+                paramOrBody(allParams, body, "uri"),
+                paramOrBody(allParams, body, "member"));
+    }
+
+    private static String paramOrBody(Map<String, String> params, Map<String, String> body, String key) {
+        if (params != null && params.get(key) != null && !params.get(key).isBlank()) {
+            return params.get(key);
+        }
+        if (body != null && body.get(key) != null && !body.get(key).isBlank()) {
+            return body.get(key);
+        }
+        return null;
     }
 }
 

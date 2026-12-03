@@ -1,0 +1,20 @@
+PREFIX prov: <http://www.w3.org/ns/prov#>
+PREFIX sbol: <http://sbols.org/v2#>
+PREFIX sbh: <http://wiki.synbiohub.org/wiki/Terms/synbiohub#>
+
+DELETE {
+  ?s ?p <$uri>
+} WHERE {
+  ?s ?p <$uri> .
+  VALUES ?p {
+    sbh:attachment
+    sbol:attachment
+    sbol:member
+    sbol:sequence
+    sbol:model
+    prov:wasDerivedFrom
+    prov:wasGeneratedBy
+    sbol:wasDerivedFrom
+    sbol:wasGeneratedBy
+  }
+}
