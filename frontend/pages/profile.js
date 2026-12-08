@@ -53,7 +53,7 @@ function Profile() {
           className={styles.registericon}
         />
         <h1 className={styles.header}>
-          {name}
+          {name || profileUsername}
           {"'s"} Account
         </h1>
         <div className={styles.intro}>
@@ -81,7 +81,7 @@ function Profile() {
           value={affiliation}
           onChange={event => setAffiliation(event.target.value)}
           onKeyPress={() => {}}
-          placeholder="Affiliation (optional)"
+          placeholder="Affiliation"
           type="text"
           icon={faSuitcase}
           highlight={unsavedAffiliation}

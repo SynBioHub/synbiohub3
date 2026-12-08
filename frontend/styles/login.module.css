@@ -57,6 +57,62 @@
    color: #6b7280;
 }
 
+.requiredInput {
+   padding-right: 1.8rem;
+}
+
+.requiredMark {
+   position: absolute;
+   right: 0.75rem;
+   top: 50%;
+   transform: translateY(-50%);
+   color: #465775;
+   font-weight: 700;
+   font-size: 1.05rem;
+   pointer-events: none;
+}
+
+.requiredLegend {
+   width: 22rem;
+   font-size: 0.85rem;
+   color: #575757;
+   margin-bottom: 0.25rem;
+   text-align: right;
+}
+
+.requiredLegendStar {
+   color: #465775;
+   font-weight: 700;
+}
+
+.requirementsList {
+   list-style: none;
+   padding: 0 0.25rem;
+   margin: 0.1rem 0 0.45rem 0;
+   width: 22rem;
+   font-size: 0.85rem;
+}
+
+.requirementItem {
+   display: flex;
+   align-items: center;
+   gap: 0.45rem;
+   margin: 0.2rem 0;
+}
+
+.requirementMet {
+   color: #1c7c54;
+}
+
+.requirementUnmet {
+   color: #d93025;
+}
+
+.requirementIcon {
+   width: 0.85rem;
+   flex-shrink: 0;
+}
+
 .infocontainer {
    margin-top: 0.5rem;
    text-align: center;

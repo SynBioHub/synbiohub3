@@ -13,10 +13,8 @@ public class UserRegistrationDTO {
     @NotBlank
     private String username;
 
-    @NotBlank
     private String name;
 
-    @NotBlank
     private String affiliation;
 
     @NotBlank

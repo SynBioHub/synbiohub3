@@ -460,8 +460,11 @@ public class SbolService {
                                            org.sbolstandard.core2.Collection root,
                                            String ownedByUri) {
         try {
-            String creator = userService.getUserByUsername(payload.getCreatedBy()).getName();
-            if (creator != null) {
+            var creatorUser = userService.getUserByUsername(payload.getCreatedBy());
+            String creator = (creatorUser != null && creatorUser.getName() != null && !creatorUser.getName().isBlank())
+                    ? creatorUser.getName()
+                    : payload.getCreatedBy();
+            if (creator != null && !creator.isBlank()) {
                 root.createAnnotation(DC_CREATOR, creator);
             }
             root.createAnnotation(DCTERMS_CREATED,

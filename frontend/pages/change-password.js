@@ -8,6 +8,10 @@ import { useEffect, useLayoutEffect, useMemo, useState } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 
 import InputField from '../components/Login/InputField';
+import PasswordRequirements, {
+  PasswordMatchRequirement,
+  isPasswordValid
+} from '../components/Login/PasswordRequirements';
 import TopLevel from '../components/TopLevel';
 import { addError, logoutUser, updateUser } from '../redux/actions';
 import styles from '../styles/login.module.css';
@@ -26,6 +30,7 @@ function ChangePassword({ sbhVersion }) {
   const [token, setToken] = useState('');
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
+  const [validationError, setValidationError] = useState('');
 
   const isSbh3 = sbhVersion === 3;
   const queryToken = useMemo(() => {
@@ -74,6 +79,9 @@ function ChangePassword({ sbhVersion }) {
             ? 'Enter the token from your reset email and your new password'
             : 'Enter your new password'}
         </div>
+        {validationError && (
+          <div className={styles.warning}>{validationError}</div>
+        )}
         {showTokenField && (
           <InputField
             value={token}
@@ -82,6 +90,7 @@ function ChangePassword({ sbhVersion }) {
             placeholder="Token from email"
             type="text"
             icon={faKey}
+            required={true}
           />
         )}
         <InputField
@@ -91,7 +100,9 @@ function ChangePassword({ sbhVersion }) {
           placeholder="New password"
           type="password"
           icon={faLock}
+          required={true}
         />
+        <PasswordRequirements password={password} />
         <InputField
           value={confirmPassword}
           onChange={event => setConfirmPassword(event.target.value)}
@@ -99,19 +110,27 @@ function ChangePassword({ sbhVersion }) {
           placeholder="Confirm new password"
           type="password"
           icon={faLock}
+          required={true}
+        />
+        <PasswordMatchRequirement
+          password={password}
+          confirmPassword={confirmPassword}
         />
         <div
           role="button"
           className={styles.submitbutton}
           onClick={async () => {
-            if (!password) {
-              alert('Please enter a new password.');
+            if (!isPasswordValid(password)) {
+              setValidationError(
+                'Password must be at least 8 characters and include uppercase, lowercase, a number, and a special character.'
+              );
               return;
             }
             if (password !== confirmPassword) {
-              alert('Passwords do not match.');
+              setValidationError('Passwords do not match.');
               return;
             }
+            setValidationError('');
 
             if (!showTokenField) {
               const ok = await dispatch(

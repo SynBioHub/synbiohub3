@@ -211,9 +211,9 @@ function NewUserRow(properties) {
 
 function UserDisplay(properties) {
   const [editMode, setEditMode] = useState(false);
-  const [name, setName] = useState(properties.user.name);
-  const [email, setEmail] = useState(properties.user.email);
-  const [affiliation, setAffiliation] = useState(properties.user.affiliation);
+  const [name, setName] = useState(properties.user.name || '');
+  const [email, setEmail] = useState(properties.user.email || '');
+  const [affiliation, setAffiliation] = useState(properties.user.affiliation || '');
   const [isMember, setIsMember] = useState(
     properties.user.isMember ? true : false
   );
@@ -227,9 +227,9 @@ function UserDisplay(properties) {
   const dispatch = useDispatch();
 
   useEffect(() => {
-    setName(properties.user.name);
-    setEmail(properties.user.email);
-    setAffiliation(properties.user.affiliation);
+    setName(properties.user.name || '');
+    setEmail(properties.user.email || '');
+    setAffiliation(properties.user.affiliation || '');
     setIsMember(properties.user.isMember ? true : false);
     setIsCurator(properties.user.isCurator ? true : false);
     setIsAdmin(properties.user.isAdmin ? true : false);
@@ -270,9 +270,9 @@ function UserDisplay(properties) {
               icon={faPencilAlt}
               color="#00A1E4"
               onClick={() => {
-                setName(properties.user.name);
-                setEmail(properties.user.email);
-                setAffiliation(properties.user.affiliation);
+                setName(properties.user.name || '');
+                setEmail(properties.user.email || '');
+                setAffiliation(properties.user.affiliation || '');
                 setIsMember(properties.user.isMember ? true : false);
                 setIsCurator(properties.user.isCurator ? true : false);
                 setIsAdmin(properties.user.isAdmin ? true : false);
@@ -362,9 +362,9 @@ function UserDisplay(properties) {
               icon={faTimesCircle}
               color="#888"
               onClick={() => {
-                setName(properties.user.name);
-                setEmail(properties.user.email);
-                setAffiliation(properties.user.affiliation);
+                setName(properties.user.name || '');
+                setEmail(properties.user.email || '');
+                setAffiliation(properties.user.affiliation || '');
                 setIsMember(properties.user.isMember ? true : false);
                 setIsCurator(properties.user.isCurator ? true : false);
                 setIsAdmin(properties.user.isAdmin ? true : false);
