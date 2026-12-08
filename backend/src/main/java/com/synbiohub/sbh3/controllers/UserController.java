@@ -43,8 +43,9 @@ public class UserController {
             @ApiResponse(responseCode = "401", description = "Invalid credentials or empty fields")
     })
     @PostMapping(value = "/login", produces = "text/plain")
-    public ResponseEntity<String> login(@Parameter(description = "User's email or username") @RequestParam String email,
-            @Parameter(description = "User's password") @RequestParam String password) {
+    public ResponseEntity<String> login(
+            @Parameter(description = "User's email or username") @RequestParam(required = false) String email,
+            @Parameter(description = "User's password") @RequestParam(required = false) String password) {
         return ResponseEntity.ok(userService.login(email, password));
     }
 
