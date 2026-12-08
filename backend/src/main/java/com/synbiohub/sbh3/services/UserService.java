@@ -60,6 +60,10 @@ public class UserService {
 
     // TODO: do we want to use an authrepository to store the jwt?
     public String login(String email, String password) {
+        if (email == null || email.isBlank() || password == null || password.isBlank()) {
+            throw new LoginFailedException("Please enter your e-mail address and password.");
+        }
+
         User user = userRepository.findByEmail(email)
                 .orElse(userRepository.findByUsername(email).orElse(null));
 
