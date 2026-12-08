@@ -2,7 +2,6 @@ import React, { useEffect, useState } from 'react';
 import { useSelector, useDispatch } from 'react-redux';
 
 import getAttachments from '../../../../sparql/getAttachments';
-import getOwner from '../../../../sparql/getOwner';
 import getQueryResponse from '../../../../sparql/tools/getQueryResponse';
 
 import AttachmentsTable from './AttachmentsTable';
@@ -18,8 +17,8 @@ import { attachmentsChanged, setAttachments } from '../../../../redux/actions';
  */
 export default function Attachments(properties) {
   //handle hiding table header and resetting attachments on each different page.
-  const [isOwner, setIsOwner] = useState(false);
-  const [ownerChecked, setOwnerChecked] = useState(false);
+  const isOwner = Boolean(properties.isOwner);
+  const ownerChecked = properties.ownerChecked !== undefined ? properties.ownerChecked : true;
   const [attachmentsChecked, setAttachmentsChecked] = useState(false);
   const dispatch = useDispatch();
   const graphUri = useSelector(state => state.user.graphUri);
@@ -43,28 +42,9 @@ export default function Attachments(properties) {
   };
 
   useEffect(() => {
-    let active = true;
     // Always reset attachments on new URI
     dispatch(setAttachments([]));
-    setOwnerChecked(false);
-    setIsOwner(false);
-  
-    // Fetch owner
-    getQueryResponse(dispatch, getOwner, { uri: properties.uri }, token).then(owner => {
-      if (!active) return;
-      const owned = (owner || []).some(res => res.ownedBy === graphUri);
-      const isShare = properties.uri && properties.uri.endsWith('/share');
-
-      if (owned || isShare) {
-        setIsOwner(true);
-      } else {
-        setIsOwner(false); // Optional: explicitly reset
-      }
-      setOwnerChecked(true);
-    });
-
-    return () => { active = false; };
-  }, [dispatch, properties.uri, token, graphUri]);
+  }, [dispatch, properties.uri]);
   
 
   useEffect(() => {

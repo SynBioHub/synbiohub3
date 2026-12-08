@@ -10,14 +10,61 @@ import sequenceOntology from '../../namespace/sequence-ontology';
 import systemsBiologyOntology from '../../namespace/systems-biology-ontology';
 import edamOntology from '../../namespace/edam-ontology';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import { useDispatch, useSelector } from 'react-redux';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { faBars } from '@fortawesome/free-solid-svg-icons';
+import getOwner from '../../sparql/getOwner';
+import getQueryResponse from '../../sparql/tools/getQueryResponse';
 
 export default function Shell(properties) {
   const [translation, setTranslation] = useState(0);
+  const [isOwner, setIsOwner] = useState(false);
+  const [ownerChecked, setOwnerChecked] = useState(false);
+  const dispatch = useDispatch();
+  const loggedIn = useSelector(state => state.user.loggedIn);
+  const token = useSelector(state => state.user.token);
+  const username = useSelector(state => state.user.username);
+  const graphUri = useSelector(state => state.user.graphUri);
   const plugins = properties.plugins;
   const metadata = properties.metadata;
+
+  useEffect(() => {
+    let active = true;
+    setIsOwner(false);
+    setOwnerChecked(false);
+
+    if (!properties.uri || !loggedIn || !token || (!graphUri && !username)) {
+      setOwnerChecked(true);
+      return;
+    }
+
+    const targetUri = properties.uri.endsWith('/share')
+      ? properties.uri.split('/').slice(0, -2).join('/')
+      : properties.uri;
+
+    getQueryResponse(dispatch, getOwner, { uri: targetUri }, token)
+      .then(owners => {
+        if (!active) return;
+        const owned = (owners || []).some(
+          res =>
+            res.ownedBy &&
+            ((graphUri && res.ownedBy === graphUri) ||
+              (username && res.ownedBy.endsWith(`/user/${username}`)))
+        );
+        setIsOwner(owned);
+        setOwnerChecked(true);
+      })
+      .catch(() => {
+        if (!active) return;
+        setIsOwner(false);
+        setOwnerChecked(true);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [dispatch, properties.uri, loggedIn, token, username, graphUri]);
 
   const json = resolvePageJson(metadata?.types);
 
@@ -52,6 +99,7 @@ export default function Shell(properties) {
           uri={properties.uri}
           json={json}
           plugins={plugins}
+          isOwner={isOwner}
           translation={translation}
           setTranslation={setTranslation}
         />
@@ -63,6 +111,7 @@ export default function Shell(properties) {
           type={metadata.types}
           uri={headerUri}
           search={metadata.search}
+          isOwner={isOwner}
         />
         <div className={styles.sections}>
           {json?.type === 'http://sbols.org/v2#Attachment' && (
@@ -73,7 +122,7 @@ export default function Shell(properties) {
               translation={translation}
             />
           )}
-          <GenericContent json={json} uri={properties.uri} metadata={false} plugins={plugins} type={properties.type} translation={translation} />
+          <GenericContent json={json} uri={properties.uri} metadata={false} plugins={plugins} type={properties.type} translation={translation} isOwner={isOwner} ownerChecked={ownerChecked} />
         </div>
       </div>
       <div></div>
@@ -98,21 +147,6 @@ export function displayIdFromUri(uri) {
     if (/^\d/.test(last) && parts.length >= 2) return parts[parts.length - 2];
     return last;
   }
-}
-
-export function isUriOwner(uri, currentUserUsername) {
-  // Split the URI and check if the segment after the domain is '/user'
-  const parts = uri.split('/');
-  if (parts.length > 3 && parts[3] === 'user') {
-    // Call helper function to check if the next segment matches the current user's username
-    return isUserOwner(parts[4], currentUserUsername);
-  }
-  return false;
-}
-
-function isUserOwner(uriUsername, currentUserUsername) {
-  // Compare the username part of the URI with the current user's username
-  return uriUsername === currentUserUsername;
 }
 
 function formatTitle(title) {

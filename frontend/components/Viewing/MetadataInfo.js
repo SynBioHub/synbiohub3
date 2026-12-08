@@ -8,18 +8,18 @@ import styles from '../../styles/view.module.css';
 import axios from 'axios';
 
 import { getAfterThirdSlash } from './ViewHeader';
-import { isUriOwner, formatMultipleTitles, isValidURI } from './Shell';
+import { formatMultipleTitles, isValidURI } from './Shell';
 import getConfig from 'next/config';
 const { publicRuntimeConfig } = getConfig();
 
-export default function MetadataInfo({ title, link, label, icon, specific, uri }) {
+export default function MetadataInfo({ title, link, label, icon, specific, uri, isOwner: isOwnerProp = false }) {
   const theme = JSON.parse(localStorage.getItem('theme')) || {};
 
   const [isEditing, setIsEditing] = useState(false);
   const [newMetadata, setNewMetadata] = useState('');
 
   const token = useSelector(state => state.user.token);
-  const username = useSelector(state => state.user.username);
+  const isAdmin = useSelector(state => state.user.isAdmin);
   if (Array.isArray(title) && label === 'Type' || label === 'Role') {
     const concatenatedTitle = title.map(item => {
       // Accessing the extra_work property for each object in the title array
@@ -86,7 +86,8 @@ export default function MetadataInfo({ title, link, label, icon, specific, uri }
 
 
 
-  var isOwner = isUriOwner(objectUri, username);
+  const isPublic = uri ? uri.includes('/public/') : false;
+  const isOwner = isPublic ? Boolean(isAdmin) : Boolean(isOwnerProp);
 
 
   const handleEditMetadata = (index, value, metadataLabel) => {

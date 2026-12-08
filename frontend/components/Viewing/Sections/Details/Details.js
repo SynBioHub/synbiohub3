@@ -2,7 +2,6 @@ import { faPlus } from '@fortawesome/free-solid-svg-icons';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 
 import getDetails from '../../../../sparql/getDetails';
-import getOwner from '../../../../sparql/getOwner';
 import getCitations from '../../../../sparql/getCitations';
 import getQueryResponse from '../../../../sparql/tools/getQueryResponse';
 
@@ -20,8 +19,8 @@ export default function Details(properties) {
   const [details, setDetails] = useState();
   const [references, setReferences] = useState();
   const [showEdit, setShowEdit] = useState([]);
-  const [isOwner, setIsOwner] = useState(false);
-  const [ownerChecked, setOwnerChecked] = useState(false);
+  const isOwner = Boolean(properties.isOwner);
+  const ownerChecked = properties.ownerChecked !== undefined ? properties.ownerChecked : true;
   const user = useSelector(state => state.user);
   const token = useSelector(state => state.user.token);
 
@@ -36,18 +35,6 @@ export default function Details(properties) {
       if (isMounted && details?.length > 0) {
         setDetails(details[0]);
       }
-    });
-  
-    getQueryResponse(dispatch, getOwner, { uri: properties.uri }, token).then(owner => {
-      if (!isMounted) return;
-
-      if (
-        owner?.some(res => res.ownedBy === user.graphUri) ||
-        properties.uri.endsWith('/share')
-      ) {
-        setIsOwner(true);
-      }
-      setOwnerChecked(true);
     });
   
     getQueryResponse(dispatch, getCitations, { uri: properties.uri }, token).then(citations => {
@@ -66,7 +53,7 @@ export default function Details(properties) {
     return () => {
       isMounted = false;
     };
-  }, [dispatch, properties.uri, token, user.graphUri]);
+  }, [dispatch, properties.uri, token]);
   
 
 

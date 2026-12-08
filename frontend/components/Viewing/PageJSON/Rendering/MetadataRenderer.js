@@ -2,7 +2,7 @@ import { useState } from 'react';
 import MetadataInfo from '../../MetadataInfo';
 import RowWrapper from './RowWrapper';
 
-export default function MetadataRenderer({ title, content, editable, uri }) {
+export default function MetadataRenderer({ title, content, editable, uri, isOwner = false }) {
   if (!content) return null;
   const [sectionIcon, setSectionIcon] = useState(null);
   const contentConsolidated = content.map((row, index) => {
@@ -27,6 +27,7 @@ export default function MetadataRenderer({ title, content, editable, uri }) {
       specific={true}
       editable={editable}
       uri={uri}
+      isOwner={isOwner}
     />
   );
 }

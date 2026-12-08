@@ -34,7 +34,7 @@ import MetadataInfo from './MetadataInfo';
  *
  * @param {Any} properties Information from the parent component.
  */
-export default function SidePanel({ metadata, type, json, uri, plugins, translation = 0, setTranslation = () => { } }) {
+export default function SidePanel({ metadata, type, json, uri, plugins, isOwner = false, translation = 0, setTranslation = () => { } }) {
   const [processedUrl, setProcessedUrl] = useState({ original: uri });
   const [collectionIcon, setCollectionIcon] = useState(null);
   const dateCreated = metadata.createdDates.split(", ")[0].replace('T', ' ').replace('Z', '');
@@ -142,12 +142,14 @@ export default function SidePanel({ metadata, type, json, uri, plugins, translat
             uri={uri}
             description={metadata.description}
             version={metadata.version}
+            isOwner={isOwner}
           />
           <div className={styles.infocontainer}>
             <MetadataInfo
               icon={faCodeBranch}
               label="Version"
               title={metadata.version}
+              isOwner={isOwner}
             />
             <MetadataInfo
               icon={faQuoteLeft}
@@ -155,6 +157,7 @@ export default function SidePanel({ metadata, type, json, uri, plugins, translat
               title={metadata.wasDerivedFroms}
               link={metadata.wasDerivedFroms}
               uri={uri}
+              isOwner={isOwner}
             />
             <MetadataInfo
               icon={faHammer}
@@ -162,12 +165,14 @@ export default function SidePanel({ metadata, type, json, uri, plugins, translat
               title={metadata.wasGeneratedBys}
               link={metadata.wasGeneratedBys}
               uri={uri}
+              isOwner={isOwner}
             />
             <MetadataInfo
               icon={faUserEdit}
               label="Creator"
               title={metadata.creators}
               link={`/user/${metadata.creators.replace(' ', '')}`}
+              isOwner={isOwner}
             />
             <MetadataInfo
               icon={faCalendarPlus}
@@ -177,6 +182,7 @@ export default function SidePanel({ metadata, type, json, uri, plugins, translat
                 0,
                 dateCreated.lastIndexOf('-') + 3
               )}&createdAfter=${dateCreated.substring(0, dateCreated.lastIndexOf('-') + 3)}&`}
+              isOwner={isOwner}
             />
             <MetadataInfo
               icon={faCalendarMinus}
@@ -186,6 +192,7 @@ export default function SidePanel({ metadata, type, json, uri, plugins, translat
                 0,
                 dateModified.lastIndexOf('-') + 3
               )}&modifiedAfter=${dateModified.substring(0, dateModified.lastIndexOf('-') + 3)}&`}
+              isOwner={isOwner}
             />
             {/* <MetadataInfo
               icon={faRunning}
@@ -193,7 +200,7 @@ export default function SidePanel({ metadata, type, json, uri, plugins, translat
               title={displayTitle}
               link={uri}
             /> */}
-            <GenericContent json={json} uri={uri} metadata={true} />
+            <GenericContent json={json} uri={uri} metadata={true} isOwner={isOwner} />
           </div>
           <SectionSelector pagesInfo={pagesInfo} json={json} />
         </div>

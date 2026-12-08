@@ -62,11 +62,7 @@ export default function Members(properties) {
   const [processedUri, setProcessedUri] = useState(publicRuntimeConfig.backend);
   const theme = JSON.parse(localStorage.getItem('theme')) || {};
   const registries = JSON.parse(localStorage.getItem("registries")) || {};
-  const persistRoot = JSON.parse(localStorage.getItem("persist:root"));
-  const rootUser = JSON.parse(persistRoot.username);
-  const parts = properties.uri.split('/');
-  const urlUsername = parts[4];
-  const isOwner = urlUsername === rootUser;
+  const isOwner = Boolean(properties.isOwner);
   const currentURL = window.location.href;
   const isPublic = currentURL.includes('/public/');
 
@@ -282,6 +278,7 @@ export default function Members(properties) {
         members={pageMembers}
         loading={!members}
         isPublicCollection={properties.uri.includes("/public/")}
+        isOwner={isOwner}
         uri={properties.uri}
         processedUri={processedUri}
         mutate={refreshMemberData}
@@ -564,7 +561,7 @@ function MemberTable(properties) {
           <th className={styles.membernamecolumn}>ID / Name</th>
           <th>Description</th>
           <th className={styles.membertypecolumn}>Type</th>
-          {!isPublicCollection && <th className={styles.memberremovecolumn}>Remove</th>}
+          {!isPublicCollection && properties.isOwner && <th className={styles.memberremovecolumn}>Remove</th>}
         </tr>
       </thead>
 
@@ -621,7 +618,7 @@ function MemberTable(properties) {
                   </span>
                 )}
               </td>
-              {!isPublicCollection && (icon === faTrash || icon === faUnlink) && (
+              {!isPublicCollection && properties.isOwner && (icon === faTrash || icon === faUnlink) && (
                 <td
                   className={`${styles.memberactionicon} ${styles.memberremovecolumn}`}
                   onClick={handleIconClick}
