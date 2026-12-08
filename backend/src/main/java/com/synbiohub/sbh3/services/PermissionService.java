@@ -223,6 +223,33 @@ public class PermissionService {
         return ResponseEntity.ok(viewers);
     }
 
+    /**
+     * Removes all {@code sbh:canView} entries referencing {@code subjectUri} across all users' graphs
+     * (e.g. when a shared private collection is made public).
+     */
+    public void removeAllCanView(String subjectUri) throws IOException {
+        if (isBlank(subjectUri)) {
+            return;
+        }
+        String query = new SPARQLQuery(GET_VIEWERS_SPARQL).loadTemplate(Map.of("uri", subjectUri));
+        String graphUri = sparqlService.resolveGraphUriForTopLevel(subjectUri);
+        String raw = sparqlService.read(sparqlService.sparqlQueryUrl(), graphUri, query);
+
+        Set<String> seen = new HashSet<>();
+        for (JsonNode binding : MAPPER.readTree(raw).path("results").path("bindings")) {
+            String viewerUri = binding.path("viewer").path("value").asText("");
+            if (viewerUri.isEmpty() || !seen.add(viewerUri)) {
+                continue;
+            }
+            String viewerUsername = lastSegment(viewerUri);
+            User viewerUser = userService.getUserByUsername(viewerUsername);
+            String viewerGraphUri = viewerUser != null
+                    ? searchService.resolveUserNamedGraphUri(viewerUser)
+                    : ConfigUtil.get("graphPrefix").asText() + "user/" + viewerUsername;
+            updateSharedCollection(REMOVE_SHARED_SPARQL, subjectUri, viewerUri, viewerGraphUri);
+        }
+    }
+
     /** Member URI ({@code graphPrefix + "user/" + username}) of the authenticated caller. */
     private String currentUserUri() throws IOException {
         return ConfigUtil.get("graphPrefix").asText() + "user/"

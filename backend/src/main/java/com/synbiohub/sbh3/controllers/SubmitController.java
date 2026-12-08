@@ -58,7 +58,7 @@ public class SubmitController {
     @Operation(summary = "Make private collection public", description = "Publishes a private user collection as a new public collection (tabState=new) or merges it into an existing public collection (tabState=existing).")
     @PostMapping(value = "/user/{userId}/{collectionId}/{displayId}/{version}/makePublic",
             produces = "text/plain; charset=UTF-8")
-    @PreAuthorize("hasAnyAuthority('USER', 'CURATOR', 'ADMIN')")
+    @PreAuthorize("hasAnyAuthority('CURATOR', 'ADMIN')")
     public ResponseEntity<String> makePublic(
             @PathVariable String userId,
             @PathVariable String collectionId,

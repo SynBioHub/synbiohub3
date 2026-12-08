@@ -19,6 +19,7 @@ const initialUserState = {
   email: '',
   affiliation: '',
   isAdmin: false,
+  isCurator: false,
   graphUri: '',
   loggedIn: false,
   registerError: false,
@@ -59,6 +60,7 @@ const userReducer = (state = initialUserState, { type, payload }) => {
         email: payload.email,
         affiliation: payload.affiliation,
         isAdmin: payload.isAdmin,
+        isCurator: Boolean(payload.isCurator),
         graphUri: payload.graphUri
       };
     case types.REGISTERERROR:

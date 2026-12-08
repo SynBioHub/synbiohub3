@@ -47,6 +47,8 @@ export default function SidePanelTools(properties) {
 
   const username = useSelector(state => state.user.username);
   const loggedIn = useSelector(state => state.user.loggedIn);
+  const isAdmin = useSelector(state => state.user.isAdmin);
+  const isCurator = useSelector(state => state.user.isCurator);
   const token = useSelector(state => state.user.token);
   const graphUri = useSelector(state => state.user.graphUri);
   const [verifiedOwner, setVerifiedOwner] = useState(false);
@@ -74,6 +76,9 @@ export default function SidePanelTools(properties) {
   }, [isShareView, loggedIn, graphUri, properties.uri, token, dispatch]);
 
   const showOwnerTools = !isShareView || verifiedOwner;
+  const userPathMatch = properties.uri ? properties.uri.match(/\/user\/([^/]+)\//) : null;
+  const isOriginalOwner = Boolean(username && userPathMatch && userPathMatch[1] === username);
+  const canMakePublic = !isPublic && !isShareView && isOriginalOwner && (isAdmin || isCurator);
   const isCollection = properties.type && properties.type.toLowerCase().includes('collection');
 
   const publishInfo = {
@@ -234,7 +239,7 @@ export default function SidePanelTools(properties) {
           <FontAwesomeIcon icon={faQuoteRight} size="1x" />
           <span className={styles.actioniconlabel}>Cite</span>
         </div>
-        {!isPublic && showOwnerTools && (
+        {canMakePublic && (
           <div
             role="button"
             className={styles.actionicon}

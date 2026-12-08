@@ -57,6 +57,7 @@ public class SubmitService {
     private final AttachmentService attachmentService;
     private final UserService userService;
     private final DownloadService downloadService;
+    private final PermissionService permissionService;
 
     /**
      * Main submit entry point. Each step mutates {@code payload} in place.
@@ -84,7 +85,8 @@ public class SubmitService {
         String databasePrefix = ConfigUtil.get("databasePrefix").asText();
         String sourceUri = databasePrefix + "user/" + userId + "/" + collectionId + "/" + displayId + "/" + version;
 
-        if (!userService.isOwnedBy(sourceUri)) {
+        String callerUsername = SecurityContextHolder.getContext().getAuthentication().getName();
+        if (!callerUsername.equals(userId) || !Boolean.TRUE.equals(userService.isOwnedBy(sourceUri))) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN,
                     "Not authorized to make this submission public");
         }
@@ -157,6 +159,7 @@ public class SubmitService {
         }
 
         if (!"current".equals(version)) {
+            permissionService.removeAllCanView(sourceUri);
             String sourceUriPrefix = collectionService.uriPrefixFromCollectionUri(null, sourceUri);
             String sourceGraphUri = sparqlService.resolveGraphUriForTopLevel(sourceUri);
             if (sourceUriPrefix != null) {

@@ -171,6 +171,7 @@ export const fetchUserInfo = () => async (dispatch, getState) => {
           email: message.email,
           affiliation: message.affiliation,
           isAdmin: message.isAdmin,
+          isCurator: Boolean(message.isCurator),
           graphUri: message.graphUri
         }
       });

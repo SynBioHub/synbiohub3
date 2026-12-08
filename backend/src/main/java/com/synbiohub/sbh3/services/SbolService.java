@@ -489,11 +489,26 @@ public class SbolService {
                         for (Integer pubmedId : payload.getCitationPubmedIds()) {
                             identified.createAnnotation(OBO_PUBMED, String.valueOf(pubmedId));
                         }
-                        Annotation ownedBy = identified.getAnnotation(SBH_OWNED_BY);
-                        if (ownedBy != null) {
-                            identified.removeAnnotation(ownedBy);
+                        if (payload.isTargetPublic()) {
+                            boolean hasOwnedBy = false;
+                            for (Annotation a : identified.getAnnotations()) {
+                                if (SBH_OWNED_BY.equals(a.getQName())
+                                        && a.isURIValue()
+                                        && ownedByUri.equals(a.getURIValue().toString())) {
+                                    hasOwnedBy = true;
+                                    break;
+                                }
+                            }
+                            if (!hasOwnedBy) {
+                                identified.createAnnotation(SBH_OWNED_BY, new URI(ownedByUri));
+                            }
+                        } else {
+                            Annotation ownedBy = identified.getAnnotation(SBH_OWNED_BY);
+                            if (ownedBy != null) {
+                                identified.removeAnnotation(ownedBy);
+                            }
+                            identified.createAnnotation(SBH_OWNED_BY, new URI(ownedByUri));
                         }
-                        identified.createAnnotation(SBH_OWNED_BY, new URI(ownedByUri));
                         Annotation topLevelAnn = identified.getAnnotation(SBH_TOP_LEVEL);
                         if (topLevelAnn != null) {
                             identified.removeAnnotation(topLevelAnn);

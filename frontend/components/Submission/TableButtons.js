@@ -24,6 +24,7 @@ export default function TableButtons(properties) {
   const [showPublishModal, setShowPublishModal] = useState(false);
 
   const isAdmin = useSelector(state => state.user.isAdmin);
+  const isCurator = useSelector(state => state.user.isCurator);
 
   const addCheckedItemsToBasket = () => {
     const itemsChecked = parseAndClearCheckedItems(
@@ -120,7 +121,7 @@ export default function TableButtons(properties) {
           icon={faDownload}
           onClick={() => downloadCheckedItems()}
         />
-        {isAdmin && (
+        {(isAdmin || isCurator) && (
           <TableButton
             title="Publish"
             enabled={properties.buttonEnabled}
