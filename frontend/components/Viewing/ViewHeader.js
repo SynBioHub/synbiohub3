@@ -342,14 +342,14 @@ export default function ViewHeader(properties) {
           </div>
         )}
         <Link href={`/search/displayId='${properties.displayId}'&`}>
-          <a title="Find all records with the same identifier" target="_blank">
+          <a title="Find all records with the same identifier">
             <h1 className={styles.maintitleid}>({properties.displayId})</h1>
           </a>
         </Link>
       </div>
       <div className={styles.contentinfo}>
         <Link href={displayLink}>
-          <a title="Learn more about this RDF type" target="_blank">
+          <a title="Learn more about this RDF type" target="_blank" rel="noopener noreferrer">
             <FontAwesomeIcon
               icon={faDatabase}
               size="1x"

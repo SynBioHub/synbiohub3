@@ -9,6 +9,7 @@ import axios from 'axios';
 
 import { getAfterThirdSlash } from './ViewHeader';
 import { isUriOwner, formatMultipleTitles, isValidURI } from './Shell';
+import isExternalLink from '../../lib/isExternalLink';
 import getConfig from 'next/config';
 const { publicRuntimeConfig } = getConfig();
 
@@ -363,13 +364,19 @@ export default function MetadataInfo({ title, link, label, icon, specific, uri }
                   ) : (
                     <>
                       {correspondingLink ? (
-                        <a
-                          href={correspondingLink}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                        >
-                          {processedSource}
-                        </a>
+                        isExternalLink(correspondingLink) ? (
+                          <a
+                            href={correspondingLink}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                          >
+                            {processedSource}
+                          </a>
+                        ) : (
+                          <Link href={correspondingLink}>
+                            <a>{processedSource}</a>
+                          </Link>
+                        )
                       ) : (
                         <span>{processedSource}</span>
                       )}
