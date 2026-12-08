@@ -12,6 +12,7 @@ import org.joda.time.format.ISODateTimeFormat;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Service;
+import org.springframework.web.client.RestTemplate;
 
 import java.io.IOException;
 import java.util.HashMap;
@@ -40,6 +41,10 @@ public class EditService {
             "src/main/java/com/synbiohub/sbh3/sparql/AddTriple.sparql";
     private static final String REMOVE_TRIPLE_SPARQL =
             "src/main/java/com/synbiohub/sbh3/sparql/RemoveTriple.sparql";
+    private static final String ADD_MEMBERSHIP_SPARQL =
+            "src/main/java/com/synbiohub/sbh3/sparql/AddMembership.sparql";
+    private static final String REMOVE_MEMBERSHIP_SPARQL =
+            "src/main/java/com/synbiohub/sbh3/sparql/RemoveMembership.sparql";
 
     private static final Map<String, String> FIELD_PREDICATES = Map.of(
             "title", "http://purl.org/dc/terms/title",
@@ -109,6 +114,181 @@ public class EditService {
             String field,
             Map<String, String> body) throws IOException {
         return mutateField(isPublic, userId, collectionId, displayId, version, field, body, FieldMutation.REMOVE);
+    }
+
+    public ResponseEntity<String> addToCollection(
+            boolean isPublic,
+            String userId,
+            String collectionId,
+            String displayId,
+            String version,
+            String collectionUri) throws IOException {
+        String memberUri = buildSubjectUri(isPublic, userId, collectionId, displayId, version);
+        return addToCollection(memberUri, collectionUri);
+    }
+
+    public ResponseEntity<String> addToCollection(String rawMemberUri, String rawCollectionUri) throws IOException {
+        String memberUri = normalizeMemberUri(rawMemberUri);
+        if (memberUri == null || memberUri.isBlank()) {
+            return ResponseEntity.status(HttpStatus.BAD_REQUEST)
+                    .body("Must provide URI of member to add");
+        }
+
+        String collectionUri = rawCollectionUri == null ? null : rawCollectionUri.trim();
+        if (collectionUri == null || collectionUri.isBlank()) {
+            return ResponseEntity.status(HttpStatus.BAD_REQUEST)
+                    .body("Must provide collection URI");
+        }
+
+        if (!isValidSparqlIri(memberUri) || !isValidSparqlIri(collectionUri)) {
+            return ResponseEntity.status(HttpStatus.BAD_REQUEST)
+                    .body("Invalid URI");
+        }
+
+        if (memberUri.equals(collectionUri)) {
+            return ResponseEntity.status(HttpStatus.BAD_REQUEST)
+                    .body("Cannot make a collection a member of itself");
+        }
+
+        if (!Boolean.TRUE.equals(userService.isOwnedBy(collectionUri))) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN)
+                    .body("Not authorized to add to this collection");
+        }
+
+        String query = new SPARQLQuery(ADD_MEMBERSHIP_SPARQL).loadTemplate(Map.of(
+                "uri", collectionUri,
+                "memberUri", memberUri));
+        log.debug(query);
+        updateInGraph(query, collectionUri);
+
+        if (ConfigUtil.get("useSBOLExplorer").asBoolean(false)) {
+            notifyExplorerMembership(collectionUri, memberUri, "add");
+        }
+
+        return ResponseEntity.ok("Success");
+    }
+
+    public ResponseEntity<String> removeMembership(
+            boolean isPublic,
+            String userId,
+            String collectionId,
+            String displayId,
+            String version,
+            String rawMemberUri) throws IOException {
+        String collectionUri = buildSubjectUri(isPublic, userId, collectionId, displayId, version);
+        return removeMembership(collectionUri, rawMemberUri, isPublic);
+    }
+
+    public ResponseEntity<String> removeMembership(String rawCollectionUri, String rawMemberUri) throws IOException {
+        String collectionUri = normalizeMemberUri(rawCollectionUri);
+        boolean isPublic = collectionUri != null && isPublicUri(collectionUri);
+        return removeMembership(collectionUri, rawMemberUri, isPublic);
+    }
+
+    private ResponseEntity<String> removeMembership(
+            String collectionUri,
+            String rawMemberUri,
+            boolean isPublic) throws IOException {
+        if (collectionUri == null || collectionUri.isBlank()) {
+            return ResponseEntity.status(HttpStatus.BAD_REQUEST)
+                    .body("Must provide collection URI");
+        }
+
+        if (isPublic) {
+            var removePublic = ConfigUtil.get("removePublicEnabled");
+            if (removePublic == null || !removePublic.asBoolean()) {
+                return ResponseEntity.status(HttpStatus.FORBIDDEN)
+                        .body("Removing membership in public collections is not allowed");
+            }
+        }
+
+        String memberUri = normalizeMemberUri(rawMemberUri);
+        if (memberUri == null || memberUri.isBlank()) {
+            return ResponseEntity.status(HttpStatus.BAD_REQUEST)
+                    .body("Must provide URI of member to remove");
+        }
+
+        if (!isValidSparqlIri(collectionUri) || !isValidSparqlIri(memberUri)) {
+            return ResponseEntity.status(HttpStatus.BAD_REQUEST)
+                    .body("Invalid URI");
+        }
+
+        if (!Boolean.TRUE.equals(userService.isOwnedBy(collectionUri))) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN)
+                    .body("Not authorized to remove a member of this collection");
+        }
+
+        String query = new SPARQLQuery(REMOVE_MEMBERSHIP_SPARQL).loadTemplate(Map.of(
+                "uri", collectionUri,
+                "memberUri", memberUri));
+        log.debug(query);
+        updateInGraph(query, collectionUri);
+
+        if (ConfigUtil.get("useSBOLExplorer").asBoolean(false)) {
+            notifyExplorerMembership(collectionUri, memberUri, "remove");
+        }
+
+        return ResponseEntity.ok("Success");
+    }
+
+    private static boolean isPublicUri(String uri) throws IOException {
+        String prefix = ConfigUtil.get("databasePrefix").asText();
+        return uri.startsWith(prefix + "public/");
+    }
+
+    private static String normalizeMemberUri(String rawUri) throws IOException {
+        if (rawUri == null) {
+            return null;
+        }
+        String uri = rawUri.trim();
+        if (uri.isEmpty()) {
+            return uri;
+        }
+        String databasePrefix = ConfigUtil.get("databasePrefix").asText();
+        var instanceUrlNode = ConfigUtil.get("instanceUrl");
+        if (instanceUrlNode != null) {
+            String instanceUrl = instanceUrlNode.asText();
+            if (!instanceUrl.isEmpty() && uri.startsWith(instanceUrl)) {
+                String remainder = uri.substring(instanceUrl.length());
+                if (databasePrefix.endsWith("/") && remainder.startsWith("/")) {
+                    remainder = remainder.substring(1);
+                }
+                uri = databasePrefix + remainder;
+            }
+        }
+        if (uri.startsWith("/public/")) {
+            uri = databasePrefix + uri.substring(1);
+        } else if (uri.startsWith("/user/")) {
+            uri = databasePrefix + uri.substring(1);
+        }
+        return uri;
+    }
+
+    private static boolean isValidSparqlIri(String uri) {
+        for (int i = 0; i < uri.length(); i++) {
+            char c = uri.charAt(i);
+            if (Character.isWhitespace(c) || c == '<' || c == '>' || c == '"' || c == '{' || c == '}') {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    private void notifyExplorerMembership(String collectionUri, String memberUri, String action) throws IOException {
+        String endpoint = ConfigUtil.get("SBOLExplorerEndpoint").asText();
+        if (!endpoint.endsWith("/")) {
+            endpoint += "/";
+        }
+        Map<String, Object> body = Map.of(
+                "changes", List.of(Map.of(
+                        "subject", memberUri,
+                        "collection", collectionUri,
+                        "action", action)));
+        try {
+            new RestTemplate().postForEntity(endpoint + "incrementalmembership", body, String.class);
+        } catch (Exception e) {
+            log.warn("SBOLExplorer incrementalmembership failed", e);
+        }
     }
 
     private enum FieldMutation {

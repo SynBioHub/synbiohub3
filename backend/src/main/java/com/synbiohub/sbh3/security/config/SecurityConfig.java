@@ -45,7 +45,6 @@ public class SecurityConfig {
                 .requestMatchers(
                         "/setup", "/login", "/register", "/resetPassword", "/setNewPassword",
                         "/search", "/search/**", "/searchCount", "/searchCount/**",
-                        "/download",
                         "/public/**",
                         "/public/**/sbol", "/public/**/sbolnr", "/public/**/gb", "/public/**/gff", "/public/**/fasta", "/public/**/metadata",
                         "/sparql", "/**/count", "/count",

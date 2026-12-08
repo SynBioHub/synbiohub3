@@ -49,10 +49,9 @@ def test_root():
     # testAttachment = TestAttachment()
     # testAttachment.test_attachment()
 
-    # # no commented tests
-    # from test_collection import TestCollections
-    # testCollections = TestCollections()
-    # testCollections.test_collections()
+    from test_collection import TestCollections
+    testCollections = TestCollections()
+    testCollections.test_collections()
 
     from test_admin import TestAdmin
     testAdmin = TestAdmin()

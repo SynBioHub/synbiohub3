@@ -83,10 +83,34 @@ public class SubmitController {
         return submitService.removeCollection(true, null, collectionId, displayId, version);
     }
 
-    @Operation(summary = "Remove object form (Unimplemented)", description = "Currently an empty stub.", deprecated = true)
-    @GetMapping(value = "/remove")
-    public void removeObject(@RequestParam Map<String, String> allParams) {
+    @Operation(summary = "Remove private object", description = "Deletes a private object and all references to it.")
+    @GetMapping(value = "/user/{userId}/{collectionId}/{displayId}/{version}/remove",
+            produces = "text/plain;charset=UTF-8")
+    @PreAuthorize("hasAnyAuthority('USER', 'CURATOR', 'ADMIN')")
+    public ResponseEntity<String> removeUserObject(
+            @PathVariable String userId,
+            @PathVariable String collectionId,
+            @PathVariable String displayId,
+            @PathVariable String version) throws IOException {
+        return submitService.removeObject(false, userId, collectionId, displayId, version);
+    }
 
+    @Operation(summary = "Remove public object", description = "Deletes a public object and all references to it (admin only; requires removePublicEnabled).")
+    @GetMapping(value = "/public/{collectionId}/{displayId}/{version}/remove",
+            produces = "text/plain;charset=UTF-8")
+    @PreAuthorize("hasAuthority('ADMIN')")
+    public ResponseEntity<String> removePublicObject(
+            @PathVariable String collectionId,
+            @PathVariable String displayId,
+            @PathVariable String version) throws IOException {
+        return submitService.removeObject(true, null, collectionId, displayId, version);
+    }
+
+    @Operation(summary = "Remove object (flat)", description = "Removes the object specified by uri and all references to it.")
+    @GetMapping(value = "/remove", produces = "text/plain;charset=UTF-8")
+    @PreAuthorize("hasAnyAuthority('USER', 'CURATOR', 'ADMIN')")
+    public ResponseEntity<String> removeObject(@RequestParam Map<String, String> allParams) throws IOException {
+        return submitService.removeObject(allParams.get("uri"));
     }
 
     @Operation(summary = "Replace object (Unimplemented)", description = "Currently an empty stub.", deprecated = true)

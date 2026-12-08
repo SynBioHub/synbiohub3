@@ -40,6 +40,10 @@ public class SparqlService {
         deleteStaggered(sparqlRepository.REMOVE_SPARQL, params, graphUri);
     }
 
+    public void deleteReferences(Map<String, String> params, String graphUri) throws IOException {
+        deleteStaggered(sparqlRepository.REMOVE_REFERENCES_SPARQL, params, graphUri);
+    }
+
     public void uploadGraphStore(String graphUri, Path file) throws IOException {
         sparqlRepository.save(graphUri, file);
     }
