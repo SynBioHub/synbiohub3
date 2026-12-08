@@ -6,6 +6,7 @@ import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
@@ -198,8 +199,10 @@ public class EditController {
     @ApiResponse(responseCode = "400", description = "Missing or invalid member URI")
     @ApiResponse(responseCode = "403", description = "Not authorized to modify this collection")
     @PreAuthorize(USER_AUTH)
-    @PostMapping(value = "/user/{userId}/{collectionId}/{displayId}/{version}/removeMembership", produces = "text/plain;charset=UTF-8")
-    public ResponseEntity<String> removeUserMembership(
+    @PostMapping(value = "/user/{userId}/{collectionId}/{displayId}/{version}/removeMembership",
+            consumes = MediaType.APPLICATION_JSON_VALUE,
+            produces = "text/plain;charset=UTF-8")
+    public ResponseEntity<String> removeUserMembershipJson(
             @PathVariable String userId,
             @PathVariable String collectionId,
             @PathVariable String displayId,
@@ -210,13 +213,29 @@ public class EditController {
                 paramOrBody(allParams, body, "member"));
     }
 
+    @PreAuthorize(USER_AUTH)
+    @PostMapping(value = "/user/{userId}/{collectionId}/{displayId}/{version}/removeMembership",
+            consumes = "!" + MediaType.APPLICATION_JSON_VALUE,
+            produces = "text/plain;charset=UTF-8")
+    public ResponseEntity<String> removeUserMembership(
+            @PathVariable String userId,
+            @PathVariable String collectionId,
+            @PathVariable String displayId,
+            @PathVariable String version,
+            @RequestParam Map<String, String> allParams) throws IOException {
+        return editService.removeMembership(false, userId, collectionId, displayId, version,
+                allParams.get("member"));
+    }
+
     @Operation(summary = "Remove member from public collection", description = "Removes a single sbol:member link from a public collection (requires removePublicEnabled and ownership).")
     @ApiResponse(responseCode = "200", description = "Membership removed successfully")
     @ApiResponse(responseCode = "400", description = "Missing or invalid member URI")
     @ApiResponse(responseCode = "403", description = "Forbidden")
     @PreAuthorize(USER_AUTH)
-    @PostMapping(value = "/public/{collectionId}/{displayId}/{version}/removeMembership", produces = "text/plain;charset=UTF-8")
-    public ResponseEntity<String> removePublicMembership(
+    @PostMapping(value = "/public/{collectionId}/{displayId}/{version}/removeMembership",
+            consumes = MediaType.APPLICATION_JSON_VALUE,
+            produces = "text/plain;charset=UTF-8")
+    public ResponseEntity<String> removePublicMembershipJson(
             @PathVariable String collectionId,
             @PathVariable String displayId,
             @PathVariable String version,
@@ -226,18 +245,42 @@ public class EditController {
                 paramOrBody(allParams, body, "member"));
     }
 
+    @PreAuthorize(USER_AUTH)
+    @PostMapping(value = "/public/{collectionId}/{displayId}/{version}/removeMembership",
+            consumes = "!" + MediaType.APPLICATION_JSON_VALUE,
+            produces = "text/plain;charset=UTF-8")
+    public ResponseEntity<String> removePublicMembership(
+            @PathVariable String collectionId,
+            @PathVariable String displayId,
+            @PathVariable String version,
+            @RequestParam Map<String, String> allParams) throws IOException {
+        return editService.removeMembership(true, null, collectionId, displayId, version,
+                allParams.get("member"));
+    }
+
     @Operation(summary = "Remove membership (flat)", description = "Removes a member specified by member from the collection specified by uri.")
     @ApiResponse(responseCode = "200", description = "Membership removed successfully")
     @ApiResponse(responseCode = "400", description = "Missing or invalid URI")
     @ApiResponse(responseCode = "403", description = "Forbidden")
     @PreAuthorize(USER_AUTH)
-    @PostMapping(value = "/removeMembership", produces = "text/plain;charset=UTF-8")
-    public ResponseEntity<String> removeMembership(
+    @PostMapping(value = "/removeMembership",
+            consumes = MediaType.APPLICATION_JSON_VALUE,
+            produces = "text/plain;charset=UTF-8")
+    public ResponseEntity<String> removeMembershipJson(
             @RequestParam Map<String, String> allParams,
             @RequestBody(required = false) Map<String, String> body) throws IOException {
         return editService.removeMembership(
                 paramOrBody(allParams, body, "uri"),
                 paramOrBody(allParams, body, "member"));
+    }
+
+    @PreAuthorize(USER_AUTH)
+    @PostMapping(value = "/removeMembership",
+            consumes = "!" + MediaType.APPLICATION_JSON_VALUE,
+            produces = "text/plain;charset=UTF-8")
+    public ResponseEntity<String> removeMembership(
+            @RequestParam Map<String, String> allParams) throws IOException {
+        return editService.removeMembership(allParams.get("uri"), allParams.get("member"));
     }
 
     private static String paramOrBody(Map<String, String> params, Map<String, String> body, String key) {
