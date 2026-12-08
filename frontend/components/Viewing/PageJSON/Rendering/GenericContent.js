@@ -9,7 +9,7 @@ import CustomComponents from '../CustomComponents.js';
 import { compileFile } from '../Parsing/compileFile';
 import Visualization from '../../Sections/Visualization.js';
 
-export default function GenericContent({ json, uri, metadata, plugins, type, translation }) {
+export default function GenericContent({ json, uri, metadata, plugins, type, translation, isOwner = false, ownerChecked = true }) {
   if (metadata) {
     if (!json || !json.metadata) return null;
     compileFile(json);
@@ -21,6 +21,7 @@ export default function GenericContent({ json, uri, metadata, plugins, type, tra
           prefixes={json.prefixes}
           table={metadata}
           metadata={true}
+          isOwner={isOwner}
           key={metadataKey}
         />
       );
@@ -45,6 +46,7 @@ export default function GenericContent({ json, uri, metadata, plugins, type, tra
           page={page}
           key={`${page}-${uri}`}
           translation={translation}
+          isOwner={isOwner}
         />
       );
     }
@@ -72,6 +74,8 @@ export default function GenericContent({ json, uri, metadata, plugins, type, tra
           page={page}
           key={`${page}-${uri}`}
           translation={translation}
+          isOwner={isOwner}
+          ownerChecked={ownerChecked}
         />
       );
     }
@@ -81,7 +85,7 @@ export default function GenericContent({ json, uri, metadata, plugins, type, tra
   return <Fragment>{content}</Fragment>;
 }
 
-function TableSection({ uri, json, table, page, translation }) {
+function TableSection({ uri, json, table, page, translation, isOwner }) {
   const [hasContent, setHasContent] = useState(true);
   return (
     <Section
@@ -94,17 +98,18 @@ function TableSection({ uri, json, table, page, translation }) {
         uri={uri}
         prefixes={json.prefixes}
         table={table}
+        isOwner={isOwner}
         onContentChange={setHasContent}
       />
     </Section>
   );
 }
 
-function CustomComponentSection({ Component, uri, page, translation }) {
+function CustomComponentSection({ Component, uri, page, translation, isOwner, ownerChecked }) {
   const [hasContent, setHasContent] = useState(true);
   return (
     <Section id={page} title={page} translation={translation} hidden={!hasContent}>
-      <Component uri={uri} onContentChange={setHasContent} />
+      <Component uri={uri} isOwner={isOwner} ownerChecked={ownerChecked} onContentChange={setHasContent} />
     </Section>
   );
 }

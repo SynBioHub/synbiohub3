@@ -12,7 +12,6 @@ import axios from 'axios';
 
 import Link from 'next/link';
 
-import { isUriOwner } from './Shell';
 import getConfig from 'next/config';
 import { processUrl } from '../Admin/Registries';
 import getMemberOfCollections from '../../sparql/getMemberOfCollections';
@@ -140,9 +139,10 @@ export default function ViewHeader(properties) {
 
   const objectUriParts = getAfterThirdSlash(properties.uri);
 
-  const username = useSelector(state => state.user.username);
+  const isAdmin = useSelector(state => state.user.isAdmin);
   const objectUri = `${publicRuntimeConfig.backend}/${objectUriParts}`;
-  var isOwner = isUriOwner(objectUri, username);
+  const isPublic = properties.uri ? properties.uri.includes('/public/') : false;
+  const isOwner = isPublic ? Boolean(isAdmin) : Boolean(properties.isOwner);
 
 
   const router = useRouter();

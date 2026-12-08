@@ -147,9 +147,9 @@ export default function OtherProperties(properties) {
     objectUriParts = getAfterThirdSlash(properties.uri);
   }
   const objectUri = `${publicRuntimeConfig.backend}/${objectUriParts}`;
-  // Real ownership from the object's sbh:ownedBy triples (already loaded above):
-  // covers co-owners granted via addOwner, not just the username in the URI.
-  var isOwner = otherProps.some(obj => obj.p.endsWith('#ownedBy') && obj.o === graphUri);
+  const isOwner = typeof properties.isOwner === 'boolean'
+    ? properties.isOwner
+    : otherProps.some(obj => obj.p.endsWith('#ownedBy') && obj.o === graphUri);
 
   const handleAddAnnotation = () => {
     if (!isValidURI(newPredicate)) {

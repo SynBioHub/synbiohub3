@@ -13,10 +13,6 @@ import { useDispatch } from 'react-redux';
 import { useSelector } from 'react-redux';
 import { parseTableHeaders } from '../Parsing/parseTableHeaders';
 import React from 'react';
-import { isUriOwner } from '../../Shell';
-import { getAfterThirdSlash } from '../../ViewHeader';
-import getConfig from 'next/config';
-const { publicRuntimeConfig } = getConfig();
 
 /**
  * This Component renders an individual table based on given JSON
@@ -25,15 +21,8 @@ const { publicRuntimeConfig } = getConfig();
  * @param {*} param
  * @returns
  */
-export default function TableBuilder({ uri, prefixes, table, metadata, onContentChange }) {
+export default function TableBuilder({ uri, prefixes, table, metadata, isOwner = false, onContentChange }) {
   prefixes = prefixes.join('\n');
-  const objectUriParts = getAfterThirdSlash(uri);
-  const username = useSelector(state => state.user.username);
-  const objectUri = `${publicRuntimeConfig.backend}/${objectUriParts}`;
-  var isOwner = isUriOwner(objectUri, username);
-  if (uri.endsWith('/share')) {
-    isOwner = true;
-  }
   return (
     <div>
       <TableRenderer
@@ -41,7 +30,7 @@ export default function TableBuilder({ uri, prefixes, table, metadata, onContent
         prefixes={prefixes}
         table={table}
         metadata={metadata}
-        owner={isOwner}
+        owner={Boolean(isOwner)}
         onContentChange={onContentChange}
       />
     </div>
@@ -88,7 +77,7 @@ function TableRenderer({ uri, prefixes, table, metadata, owner, onContentChange 
   }
 
   if (metadata) {
-    return <MetadataRenderer title={table.title} content={content} editable={isEditable} uri={uri}/>;
+    return <MetadataRenderer title={table.title} content={content} editable={isEditable} uri={uri} isOwner={owner} />;
   }
 
   // if (content.length == 0) {

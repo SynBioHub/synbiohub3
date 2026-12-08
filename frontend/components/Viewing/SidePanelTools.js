@@ -12,7 +12,7 @@ import {
 } from '@fortawesome/free-solid-svg-icons';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import Link from 'next/link';
 
 import DeleteModal from "./Modals/DeleteModal";
@@ -22,9 +22,6 @@ import AddToCollectionModal from "./Modals/AddToCollectionModal";
 import CollectionIconModal from "./Modals/CollectionIconModal";
 import ReactDOM from 'react-dom';
 import PublishModal from '../Submission/PublishModal';
-import { isUriOwner } from './Shell';
-import getOwner from '../../sparql/getOwner';
-import getQueryResponse from '../../sparql/tools/getQueryResponse';
 import { useSelector, useDispatch } from 'react-redux';
 
 import styles from '../../styles/view.module.css';
@@ -45,11 +42,7 @@ export default function SidePanelTools(properties) {
   const theme = JSON.parse(localStorage.getItem('theme')) || {};
   const dispatch = useDispatch();
 
-  const username = useSelector(state => state.user.username);
   const loggedIn = useSelector(state => state.user.loggedIn);
-  const token = useSelector(state => state.user.token);
-  const graphUri = useSelector(state => state.user.graphUri);
-  const [verifiedOwner, setVerifiedOwner] = useState(false);
 
   const handleDeletionComplete = () => {
     dispatch(restoreBasket());
@@ -58,22 +51,7 @@ export default function SidePanelTools(properties) {
   const publicPrefix = theme.uriPrefix + 'public/';
 
   const isPublic = properties.uri.includes(publicPrefix);
-  // Opened through a share link: view-only for visitors, but a logged-in owner
-  // (including co-owners granted via addOwner) keeps the normal owner tools.
-  const isShareView = properties.uri && properties.uri.endsWith('/share');
-
-  useEffect(() => {
-    if (!isShareView || !loggedIn || !graphUri) return;
-    // Strip the /<hash>/share suffix to get the object URI.
-    const objectUri = properties.uri.split('/').slice(0, -2).join('/');
-    getQueryResponse(dispatch, getOwner, { uri: objectUri }, token).then(owner => {
-      if (owner?.some(res => res.ownedBy === graphUri)) {
-        setVerifiedOwner(true);
-      }
-    });
-  }, [isShareView, loggedIn, graphUri, properties.uri, token, dispatch]);
-
-  const showOwnerTools = !isShareView || verifiedOwner;
+  const isOwner = Boolean(properties.isOwner);
   const isCollection = properties.type && properties.type.toLowerCase().includes('collection');
 
   const publishInfo = {
@@ -108,8 +86,6 @@ export default function SidePanelTools(properties) {
       className: styles.modaltoast
     }
   );
-
-  var isOwner = isUriOwner(properties.uri, username);
 
   /**
    * Copies the link to the users clipboard.
@@ -198,7 +174,7 @@ export default function SidePanelTools(properties) {
         </Link>
       </div>
       <div className={styles.actionicons}>
-        {showOwnerTools && (
+        {isOwner && (
           <div
             role="button"
             className={styles.actionicon}
@@ -234,7 +210,7 @@ export default function SidePanelTools(properties) {
           <FontAwesomeIcon icon={faQuoteRight} size="1x" />
           <span className={styles.actioniconlabel}>Cite</span>
         </div>
-        {!isPublic && showOwnerTools && (
+        {!isPublic && isOwner && (
           <div
             role="button"
             className={styles.actionicon}
@@ -247,7 +223,7 @@ export default function SidePanelTools(properties) {
             <span className={styles.actioniconlabel}>Make Public</span>
           </div>
         )}
-        {isPublic && isCollection && loggedIn && (
+        {isPublic && isCollection && isOwner && (
           <div
             role="button"
             className={styles.actionicon}
