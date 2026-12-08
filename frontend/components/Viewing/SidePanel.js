@@ -118,7 +118,6 @@ export default function SidePanel({ metadata, type, json, uri, plugins, translat
               >
                 <a
                   title="Find all records with the same identifier"
-                  target="_blank"
                 >
                   <div className={styles.displayId}>({metadata.displayId})</div>
                 </a>

@@ -10,6 +10,7 @@ import Loading from '../../Reusable/Loading';
 import Link from 'next/link';
 import lookupRole from '../../../namespace/lookupRole';
 import { processUrl } from '../../Admin/Registries';
+import isExternalLink from '../../../lib/isExternalLink';
 
 import styles from '../../../styles/view.module.css';
 import { useDispatch, useSelector } from 'react-redux';
@@ -470,8 +471,13 @@ function PropertyRow({
               </>
             )}
             {showValueInfo && valueHref && (
-              <Link href={valueHref}>
-                <a title={value}>
+              isExternalLink(valueHref) ? (
+                <a
+                  href={valueHref}
+                  title={value}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
                   <FontAwesomeIcon
                     icon={faInfoCircle}
                     size="1x"
@@ -479,7 +485,18 @@ function PropertyRow({
                     className={styles.searchicon}
                   />
                 </a>
-              </Link>
+              ) : (
+                <Link href={valueHref}>
+                  <a title={value}>
+                    <FontAwesomeIcon
+                      icon={faInfoCircle}
+                      size="1x"
+                      color="#465875"
+                      className={styles.searchicon}
+                    />
+                  </a>
+                </Link>
+              )
             )}
             {showSearch && searchHref && (
               <Link href={searchHref}>

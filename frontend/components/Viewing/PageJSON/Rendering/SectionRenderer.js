@@ -9,6 +9,7 @@ import systemsBiologyOntology from '../../../../namespace/systems-biology-ontolo
 import edamOntology from '../../../../namespace/edam-ontology';
 
 import { processUrl } from '../../../Admin/Registries';
+import isExternalLink from '../../../../lib/isExternalLink';
 
 function loadText(template, args) {
   for (const key of Object.keys(args)) {
@@ -175,7 +176,7 @@ function ColumnLink({ text, link, linkType }) {
         <span>{text}</span>
         {text && (
           <Link href={link}>
-            <a target="_blank">
+            <a>
               <FontAwesomeIcon
                 icon={faSearch}
                 size="sm"
@@ -187,9 +188,21 @@ function ColumnLink({ text, link, linkType }) {
       </div>
     );
   }
+  if (isExternalLink(link)) {
+    return (
+      <a
+        href={link}
+        target="_blank"
+        rel="noopener noreferrer"
+        className={styles.customlink}
+      >
+        <span>{text}</span>
+      </a>
+    );
+  }
   return (
     <Link href={link}>
-      <a target="_blank" className={styles.customlink}>
+      <a className={styles.customlink}>
         <span>{text}</span>
       </a>
     </Link>
