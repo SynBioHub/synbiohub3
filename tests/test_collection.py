@@ -9,7 +9,7 @@ PUBLIC_PART_URI = f"{SETUP_URI_PREFIX}public/igem/BBa_B0034/1"
 class TestCollections(TestCase):
 
     def test_collections(self):
-        test_type = "Collection"
+        test_type = "Edit"
         login_with({'email': 'test@user.synbiohub', 'password': 'test'}, 1)
 
         # test_addToCollection (public part -> private collection)
@@ -55,6 +55,6 @@ class TestCollections(TestCase):
             route_parameters=["testuser", "testid1", "BBa_I0462", "1"],
             headers={"Accept": "text/plain"},
             test_name="remove_private_part",
-            test_type=test_type,
+            test_type="Submission",
         )
         test_print("test_remove completed")
