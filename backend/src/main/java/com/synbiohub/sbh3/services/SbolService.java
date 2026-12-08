@@ -415,8 +415,13 @@ public class SbolService {
     private void stripRegistryTopLevels(SBOLDocument individual,
                                                List<String> registryPrefixes,
                                                SubmitPayload payload) {
+        String sourceUriPrefix = payload.getSourceUriPrefix();
         for (TopLevel topLevel : new ArrayList<>(individual.getTopLevels())) {
             String identity = topLevel.getIdentity().toString();
+            // Do not strip objects belonging to the private collection being made public.
+            if (sourceUriPrefix != null && !sourceUriPrefix.isBlank() && identity.startsWith(sourceUriPrefix)) {
+                continue;
+            }
             for (String registry : registryPrefixes) {
                 if (identity.startsWith(registry)) {
                     log.debug("Found and removed registry object: {}", identity);
@@ -460,16 +465,20 @@ public class SbolService {
                                            org.sbolstandard.core2.Collection root,
                                            String ownedByUri) {
         try {
-            String creator = userService.getUserByUsername(payload.getCreatedBy()).getName();
-            if (creator != null) {
-                root.createAnnotation(DC_CREATOR, creator);
+            if (root.getAnnotation(DC_CREATOR) == null) {
+                String creator = userService.getUserByUsername(payload.getCreatedBy()).getName();
+                if (creator != null) {
+                    root.createAnnotation(DC_CREATOR, creator);
+                }
             }
-            root.createAnnotation(DCTERMS_CREATED,
-                    ZonedDateTime.now().format(DateTimeFormatter.ISO_INSTANT));
-            if (payload.getName() != null) {
+            if (root.getAnnotation(DCTERMS_CREATED) == null) {
+                root.createAnnotation(DCTERMS_CREATED,
+                        ZonedDateTime.now().format(DateTimeFormatter.ISO_INSTANT));
+            }
+            if (payload.getName() != null && !payload.getName().isBlank()) {
                 root.setName(payload.getName());
             }
-            if (payload.getDescription() != null) {
+            if (payload.getDescription() != null && !payload.getDescription().isBlank()) {
                 root.setDescription(payload.getDescription());
             }
             new IdentifiedVisitor() {
@@ -480,11 +489,26 @@ public class SbolService {
                         for (Integer pubmedId : payload.getCitationPubmedIds()) {
                             identified.createAnnotation(OBO_PUBMED, String.valueOf(pubmedId));
                         }
-                        Annotation ownedBy = identified.getAnnotation(SBH_OWNED_BY);
-                        if (ownedBy != null) {
-                            identified.removeAnnotation(ownedBy);
+                        if (payload.isTargetPublic()) {
+                            boolean hasOwnedBy = false;
+                            for (Annotation a : identified.getAnnotations()) {
+                                if (SBH_OWNED_BY.equals(a.getQName())
+                                        && a.isURIValue()
+                                        && ownedByUri.equals(a.getURIValue().toString())) {
+                                    hasOwnedBy = true;
+                                    break;
+                                }
+                            }
+                            if (!hasOwnedBy) {
+                                identified.createAnnotation(SBH_OWNED_BY, new URI(ownedByUri));
+                            }
+                        } else {
+                            Annotation ownedBy = identified.getAnnotation(SBH_OWNED_BY);
+                            if (ownedBy != null) {
+                                identified.removeAnnotation(ownedBy);
+                            }
+                            identified.createAnnotation(SBH_OWNED_BY, new URI(ownedByUri));
                         }
-                        identified.createAnnotation(SBH_OWNED_BY, new URI(ownedByUri));
                         Annotation topLevelAnn = identified.getAnnotation(SBH_TOP_LEVEL);
                         if (topLevelAnn != null) {
                             identified.removeAnnotation(topLevelAnn);

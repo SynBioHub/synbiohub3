@@ -1,4 +1,5 @@
 from unittest import TestCase
+import requests
 from test_arguments import test_print
 from test_functions import compare_get_request, compare_post_request, get_request, login_with, test_state
 
@@ -161,31 +162,42 @@ class TestSubmit(TestCase):
 #    TODO: uncomment when this does raise an HTTPError in synbiohub
 #        """
 
-        # test_print("test_make_public starting")
+        test_print("test_make_public starting")
 
         # get the view
         #compare_get_request("/user/:userId/:collectionId/:displayId/:version/makePublic", route_parameters = ["testuser", "testid0", "testid0_collection", "1"])
         # get_request("user/:userId/:collectionId/:displayId/:version/makePublic", 1, headers = headers, route_parameters = ["testuser", "testid0", "testid0_collection", "1"])
 
-        # data['tabState'] = 'new'
+        make_public_data = {
+            'id': 'testid1',
+            'version': '1',
+            'name': 'testcollection',
+            'description': 'testdescription',
+            'citations': '',
+            'tabState': 'new',
+        }
 
         # make the collection public
-        #compare_post_request("/user/:userId/:collectionId/:displayId/:version/makePublic", route_parameters = ["testuser", "testid1", "testid1_collection", "1"], data = data)
-        # post_request("user/:userId/:collectionId/:displayId/:version/makePublic", 1, data, headers = headers, route_parameters = ["testuser", "testid1", "testid1_collection", "1"], files = None)
-        
-        #make collection 2 public --> can prob delete when sbh3 submit is done ******
-        #get_request("user/:userId/:collectionId/:displayId/:version/makePublic", 1, headers = headers, route_parameters = ["testuser", "testid0", "testid0_collection", "1"])
+        compare_post_request(
+            "/user/:userId/:collectionId/:displayId/:version/makePublic",
+            data=make_public_data,
+            headers={"Accept": "text/plain"},
+            route_parameters=["testuser", "testid1", "testid1_collection", "1"],
+            test_name="make_public",
+            test_type=test_type,
+        )
 
-        #data['tabState'] = 'new'
+        # try to delete the public collection (removePublicEnabled is false by default)
+        with self.assertRaises(requests.exceptions.HTTPError):
+            compare_get_request(
+                "/public/:collectionId/:displayId/:version/removeCollection",
+                route_parameters=["testid1", "testid1_collection", "1"],
+                headers={"Accept": "text/plain"},
+                test_name="remove",
+                test_type=test_type,
+            )
 
-        #post_request("user/:userId/:collectionId/:displayId/:version/makePublic", 1, data, headers = headers, route_parameters = ["testuser", "testid2", "testid2_collection", "1"], files = None)
-        #*************to here
-        
-        # try to delete the collection
-        # with self.assertRaises(requests.exceptions.HTTPError):
-        #     compare_get_request("/public/:collectionId/:displayId/:version/removeCollection", route_parameters = ["testid1", "testid1_collection", "1"], test_name = 'remove')
-
-        # test_print("test_make_public completed")
+        test_print("test_make_public completed")
         # test_print("creating new collection for test_attachment")
         # data = {'id':(None, 'test_attachment'),
         #         'version' : (None, '1'),
