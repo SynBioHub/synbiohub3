@@ -465,12 +465,16 @@ public class SbolService {
                                            org.sbolstandard.core2.Collection root,
                                            String ownedByUri) {
         try {
-            String creator = userService.getUserByUsername(payload.getCreatedBy()).getName();
-            if (creator != null) {
-                root.createAnnotation(DC_CREATOR, creator);
+            if (root.getAnnotation(DC_CREATOR) == null) {
+                String creator = userService.getUserByUsername(payload.getCreatedBy()).getName();
+                if (creator != null) {
+                    root.createAnnotation(DC_CREATOR, creator);
+                }
             }
-            root.createAnnotation(DCTERMS_CREATED,
-                    ZonedDateTime.now().format(DateTimeFormatter.ISO_INSTANT));
+            if (root.getAnnotation(DCTERMS_CREATED) == null) {
+                root.createAnnotation(DCTERMS_CREATED,
+                        ZonedDateTime.now().format(DateTimeFormatter.ISO_INSTANT));
+            }
             if (payload.getName() != null && !payload.getName().isBlank()) {
                 root.setName(payload.getName());
             }
