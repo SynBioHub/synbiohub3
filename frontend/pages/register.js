@@ -13,9 +13,16 @@ import { useEffect, useRef, useState } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 
 import InputField from '../components/Login/InputField';
+import PasswordRequirements, {
+  PasswordMatchRequirement,
+  isPasswordValid
+} from '../components/Login/PasswordRequirements';
 import TopLevel from '../components/TopLevel';
+import { isValidEmail } from '../lib/emailValidation';
 import { registerUser } from '../redux/actions';
 import styles from '../styles/login.module.css';
+
+const USERNAME_PATTERN = /^[a-zA-Z0-9\-_\.~]+$/;
 
 function Register() {
   const loggedIn = useSelector(state => state.user.loggedIn);
@@ -33,6 +40,7 @@ function Register() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
+  const [validationError, setValidationError] = useState('');
 
   const usernameInput = useRef();
   const affiliationInput = useRef();
@@ -49,8 +57,65 @@ function Register() {
     }
   }, [loggedIn, router, next]);
 
+  const handleSubmit = () => {
+    const trimmedName = name.trim();
+    const trimmedUsername = username.trim();
+    const trimmedAffiliation = affiliation.trim();
+    const trimmedEmail = email.trim();
+
+    if (!trimmedUsername) {
+      setValidationError('Username is required.');
+      return;
+    }
+    if (trimmedUsername.length > 64) {
+      setValidationError('Username must be 64 characters or fewer.');
+      return;
+    }
+    if (!USERNAME_PATTERN.test(trimmedUsername)) {
+      setValidationError(
+        'Usernames can only contain letters, numbers, and the symbols - _ . ~'
+      );
+      return;
+    }
+    if (!trimmedEmail) {
+      setValidationError('Email is required.');
+      return;
+    }
+    if (!isValidEmail(trimmedEmail)) {
+      setValidationError('Please enter a valid email address.');
+      return;
+    }
+    if (!isPasswordValid(password)) {
+      setValidationError(
+        'Password must be at least 8 characters and include uppercase, lowercase, a number, and a special character.'
+      );
+      return;
+    }
+    if (password !== confirmPassword) {
+      setValidationError('Passwords do not match.');
+      return;
+    }
+
+    setValidationError('');
+    dispatch(
+      registerUser(
+        trimmedName,
+        trimmedUsername,
+        trimmedAffiliation,
+        trimmedEmail,
+        password,
+        confirmPassword
+      )
+    );
+  };
+
   const theme = JSON.parse(localStorage.getItem('theme')) || {};
   const allowPublicSignup = theme.allowPublicSignup;
+  const primaryColor =
+    theme?.themeParameters?.[0]?.value ||
+    theme?.themeParameters?.default ||
+    '#465775';
+  const displayError = validationError || (registerError ? registerErrorMessage : '');
 
   return (
     <div className={styles.container}>
@@ -67,9 +132,18 @@ function Register() {
             <div className={styles.intro}>
               Tell us about yourself to get started
             </div>
-            {registerError && (
-              <div className={styles.warning}>{registerErrorMessage}</div>
+            {displayError && (
+              <div className={styles.warning}>{displayError}</div>
             )}
+            <div className={styles.requiredLegend}>
+              <span
+                className={styles.requiredLegendStar}
+                style={{ color: primaryColor }}
+              >
+                *
+              </span>{' '}
+              Required
+            </div>
             <InputField
               value={name}
               onChange={event => setName(event.target.value)}
@@ -79,6 +153,7 @@ function Register() {
               placeholder="Full name"
               type="text"
               icon={faUser}
+              maxLength={64}
             />
             <InputField
               value={username}
@@ -90,6 +165,8 @@ function Register() {
               placeholder="Username"
               type="text"
               icon={faUser}
+              required={true}
+              maxLength={64}
               pattern="^[a-zA-Z0-9\-_\.~]+$"
               title="Usernames can contain letters, numbers, and the symbols - _ . ~"
             />
@@ -100,9 +177,10 @@ function Register() {
               onKeyPress={event => {
                 if (event.key === 'Enter') emailInput.current.focus();
               }}
-              placeholder="Affiliation (optional)"
+              placeholder="Affiliation"
               type="text"
               icon={faSuitcase}
+              maxLength={256}
             />
             <InputField
               value={email}
@@ -112,8 +190,10 @@ function Register() {
                 if (event.key === 'Enter') passwordInput.current.focus();
               }}
               placeholder="Email"
-              type="text"
+              type="email"
               icon={faEnvelope}
+              required={true}
+              maxLength={128}
             />
             <InputField
               value={password}
@@ -125,48 +205,31 @@ function Register() {
               placeholder="Password"
               type="password"
               icon={faLock}
+              required={true}
             />
+            <PasswordRequirements password={password} />
             <InputField
               value={confirmPassword}
               inputRef={confirmPasswordInput}
               onChange={event => setConfirmPassword(event.target.value)}
               onKeyPress={event => {
                 if (event.key === 'Enter') {
-                  dispatch(
-                    registerUser(
-                      name,
-                      username,
-                      affiliation,
-                      email,
-                      password,
-                      confirmPassword
-                    )
-                  );
-                  setPassword('');
-                  setConfirmPassword('');
+                  handleSubmit();
                 }
               }}
               placeholder="Confirm password"
               type="password"
               icon={faLock}
+              required={true}
+            />
+            <PasswordMatchRequirement
+              password={password}
+              confirmPassword={confirmPassword}
             />
             <div
               role="button"
               className={styles.submitbutton}
-              onClick={() => {
-                dispatch(
-                  registerUser(
-                    name,
-                    username,
-                    affiliation,
-                    email,
-                    password,
-                    confirmPassword
-                  )
-                );
-                setPassword('');
-                setConfirmPassword('');
-              }}
+              onClick={handleSubmit}
             >
               <FontAwesomeIcon
                 icon={faSignInAlt}

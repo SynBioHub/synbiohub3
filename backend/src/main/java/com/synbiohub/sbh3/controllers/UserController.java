@@ -56,8 +56,8 @@ public class UserController {
     @PostMapping(value = "/register")
     public ResponseEntity<String> registerNewUser(
             @Parameter(description = "Unique username") @RequestParam String username,
-            @Parameter(description = "Full display name") @RequestParam String name,
-            @Parameter(description = "Institutional affiliation") @RequestParam String affiliation,
+            @Parameter(description = "Full display name (optional)") @RequestParam(defaultValue = "") String name,
+            @Parameter(description = "Institutional affiliation (optional)") @RequestParam(defaultValue = "") String affiliation,
             @Parameter(description = "Email address") @RequestParam String email,
             @Parameter(description = "Password") @RequestParam String password1,
             @Parameter(description = "Password confirmation") @RequestParam String password2) {

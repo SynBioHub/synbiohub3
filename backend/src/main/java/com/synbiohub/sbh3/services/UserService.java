@@ -76,18 +76,46 @@ public class UserService {
      * @return
      */
     public String register(UserRegistrationDTO userRegistrationDTO) {
-        if (!verifyPasswords(userRegistrationDTO.getPassword1(), userRegistrationDTO.getPassword2())) {
+        String username = userRegistrationDTO.getUsername() == null ? "" : userRegistrationDTO.getUsername().trim();
+        String name = userRegistrationDTO.getName() == null ? "" : userRegistrationDTO.getName().trim();
+        String affiliation = userRegistrationDTO.getAffiliation() == null ? "" : userRegistrationDTO.getAffiliation().trim();
+        String email = userRegistrationDTO.getEmail() == null ? "" : userRegistrationDTO.getEmail().trim();
+        String password1 = userRegistrationDTO.getPassword1();
+        String password2 = userRegistrationDTO.getPassword2();
+
+        if (username.isEmpty()) {
+            throw new RegistrationFailedException("Username is required.");
+        }
+        if (username.length() > 64) {
+            throw new RegistrationFailedException("Username must be 64 characters or fewer.");
+        }
+        if (!username.matches("^[a-zA-Z0-9\\-_\\.~]+$")) {
+            throw new RegistrationFailedException("Usernames can only contain letters, numbers, and the symbols - _ . ~");
+        }
+        if (email.isEmpty() || !isValidEmail(email)) {
+            throw new RegistrationFailedException("Please enter a valid email address.");
+        }
+        if (password1 == null || password2 == null || password1.isBlank()) {
+            throw new RegistrationFailedException("Password is required.");
+        }
+        if (!verifyPasswords(password1, password2)) {
             throw new RegistrationFailedException("Passwords do not match.");
         }
-        // TODO: check for username and email uniqueness
+        if (userRepository.findByUsername(username).isPresent()) {
+            throw new RegistrationFailedException("Username already exists.");
+        }
+        if (userRepository.findByEmail(email).isPresent()) {
+            throw new RegistrationFailedException("Email already exists.");
+        }
+
         Role role = userRegistrationDTO.getRole() != null ? userRegistrationDTO.getRole() : Role.USER;
         var user = User
                 .builder()
-                .username(userRegistrationDTO.getUsername())
-                .name(userRegistrationDTO.getName())
-                .email(userRegistrationDTO.getEmail())
-                .affiliation(userRegistrationDTO.getAffiliation())
-                .password(passwordEncoder.encode(userRegistrationDTO.getPassword1()))
+                .username(username)
+                .name(name)
+                .email(email)
+                .affiliation(affiliation)
+                .password(passwordEncoder.encode(password1))
                 .role(role)
                 .build();
         applyRoleFlags(user, role);

@@ -581,8 +581,8 @@ public class AdminService {
         String email = allParams.getOrDefault("email", "").trim();
         String affiliation = allParams.getOrDefault("affiliation", "").trim();
 
-        if (username.isEmpty() || name.isEmpty() || email.isEmpty()) {
-            return "Missing required fields: username, name, and email are required.";
+        if (username.isEmpty() || email.isEmpty()) {
+            return "Missing required fields: username and email are required.";
         }
         if (!userService.isValidEmail(email)) {
             return "Please enter a valid email address.";
@@ -686,8 +686,8 @@ public class AdminService {
         String email = allParams.getOrDefault("email", "").trim();
         String affiliation = allParams.getOrDefault("affiliation", "").trim();
 
-        if (name.isEmpty() || email.isEmpty()) {
-            return "Missing required fields: name and email are required.";
+        if (email.isEmpty()) {
+            return "Missing required field: email is required.";
         }
         if (!userService.isValidEmail(email)) {
             return "Please enter a valid email address.";
