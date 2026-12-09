@@ -1,8 +1,11 @@
 import argparse, sys
 
 # URI prefix sent in POST /setup (first_time_setup.py). Also passed to the SBOL
-# validator for GFF/FASTA download equality checks.
-SETUP_URI_PREFIX = "https://synbiohub.org/"
+# validator for GFF/FASTA download equality checks, and used to build absolute
+# object URIs in tests (e.g. test_edit.py). Keep this aligned with the SBH3
+# instance under test (localhost:6789) so registry/WoR validation treats local
+# URIs as local rather than as https://synbiohub.org.
+SETUP_URI_PREFIX = "http://localhost:6789/"
 
 def test_print(string):
     sys.stdout.write("[synbiohub test] ")
