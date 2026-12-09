@@ -23,7 +23,7 @@ walk('./out', function (filename) {
 var i = 0;
 var len = files.length;
 
-var GRAPH_URL = 'http://localhost:8890/sparql-graph-crud-auth/?graph-uri=https://synbiohub.org/public';
+var GRAPH_URL = 'http://localhost:8890/sparql-graph-crud-auth/?graph-uri=http://localhost:6789/public';
 
 function next() {
     if (i === len) {

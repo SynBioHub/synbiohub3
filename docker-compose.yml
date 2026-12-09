@@ -8,7 +8,7 @@ services:
     environment:
       DBA_PASSWORD: dba
       SPARQL_UPDATE: "true"
-      DEFAULT_GRAPH: "https://synbiohub.org/public"
+      DEFAULT_GRAPH: "http://localhost:6789/public"
     healthcheck:
       test: ["CMD-SHELL", "timeout 4 bash -c 'cat < /dev/null > /dev/tcp/127.0.0.1/8890'"]
       interval: 10s

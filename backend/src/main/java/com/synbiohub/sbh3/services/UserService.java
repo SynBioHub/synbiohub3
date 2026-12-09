@@ -513,13 +513,24 @@ public class UserService {
         if (!uriPrefix.endsWith("/")) {
             uriPrefix = uriPrefix + "/";
         }
+        String defaultGraph = uriPrefix.endsWith("/")
+                ? uriPrefix + "public"
+                : uriPrefix + "/public";
+        // Prefer explicit setup defaultGraph when provided.
+        Object rawDefaultGraph = allParams.get("defaultGraph");
+        if (rawDefaultGraph instanceof String && !((String) rawDefaultGraph).isBlank()) {
+            defaultGraph = ((String) rawDefaultGraph).trim();
+        }
+
         allParams.put("uriPrefix", uriPrefix);
         allParams.putIfAbsent("graphPrefix", uriPrefix);
         allParams.putIfAbsent("databasePrefix", uriPrefix);
+        allParams.put("defaultGraph", defaultGraph);
 
         JsonNode local = ConfigUtil.getLocaljson();
         if (local instanceof ObjectNode objectNode) {
             objectNode.put("uriPrefix", uriPrefix);
+            objectNode.put("defaultGraph", defaultGraph);
             if (!objectNode.has("graphPrefix") || objectNode.get("graphPrefix").asText("").isBlank()) {
                 objectNode.put("graphPrefix", uriPrefix);
             }

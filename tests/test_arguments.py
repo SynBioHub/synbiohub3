@@ -6,6 +6,8 @@ import argparse, sys
 # instance under test (localhost:6789) so registry/WoR validation treats local
 # URIs as local rather than as https://synbiohub.org.
 SETUP_URI_PREFIX = "http://localhost:6789/"
+# Public named graph used by setup defaultGraph and add-igem-data uploads.
+SETUP_DEFAULT_GRAPH = SETUP_URI_PREFIX.rstrip("/") + "/public"
 
 def test_print(string):
     sys.stdout.write("[synbiohub test] ")

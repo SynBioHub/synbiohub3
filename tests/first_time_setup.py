@@ -1,6 +1,6 @@
 from unittest import TestCase
 from test_functions import compare_get_request, compare_post_request, post_request, post_json_request, record_test_coverage
-from test_arguments import test_print, SETUP_URI_PREFIX
+from test_arguments import test_print, SETUP_URI_PREFIX, SETUP_DEFAULT_GRAPH
 
 
 class TestSetup(TestCase):
@@ -29,6 +29,9 @@ class TestSetup(TestCase):
             'frontendURL': 'http://localhost:3333',
             'instanceUrl': 'http://localhost:7777/',
             'uriPrefix': SETUP_URI_PREFIX,
+            'defaultGraph': SETUP_DEFAULT_GRAPH,
+            'graphPrefix': SETUP_URI_PREFIX,
+            'databasePrefix': SETUP_URI_PREFIX,
             'color': '#D25627',
             'frontPageText': 'text',
             'virtuosoINI': '/etc/virtuoso-opensource-7/virtuoso.ini',
