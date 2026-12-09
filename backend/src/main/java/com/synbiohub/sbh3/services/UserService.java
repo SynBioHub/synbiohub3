@@ -4,6 +4,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.ObjectWriter;
 import com.fasterxml.jackson.databind.SerializationFeature;
+import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.synbiohub.sbh3.dao.SparqlService;
 import com.synbiohub.sbh3.dto.UserRegistrationDTO;
 import com.synbiohub.sbh3.exceptions.LoginFailedException;
@@ -91,9 +92,44 @@ public class UserService {
                 .role(role)
                 .build();
         applyRoleFlags(user, role);
-        user.setGraphUri("https://synbiohub.org/user/" + user.getUsername());
+        user.setGraphUri(userGraphUri(user.getUsername()));
         userRepository.save(user);
         return "User registered successfully";
+    }
+
+    /**
+     * Builds {@code <instancePrefix>user/<username>} using the configured instance
+     * URI prefix ({@code uriPrefix}, then {@code graphPrefix}), matching other
+     * services such as {@link AdminService#createNewUser}.
+     */
+    private String userGraphUri(String username) {
+        try {
+            String prefix = null;
+            JsonNode uriPrefix = ConfigUtil.get("uriPrefix");
+            if (uriPrefix != null && !uriPrefix.isNull()) {
+                String text = uriPrefix.asText("").trim();
+                if (!text.isEmpty()) {
+                    prefix = text;
+                }
+            }
+            if (prefix == null || prefix.isEmpty()) {
+                JsonNode graphPrefix = ConfigUtil.get("graphPrefix");
+                if (graphPrefix != null && !graphPrefix.isNull()) {
+                    prefix = graphPrefix.asText("").trim();
+                }
+            }
+            if (prefix == null || prefix.isEmpty()) {
+                throw new RegistrationFailedException("Instance URI prefix is not configured.");
+            }
+            if (!prefix.endsWith("/")) {
+                prefix = prefix + "/";
+            }
+            return prefix + "user/" + username;
+        } catch (RegistrationFailedException e) {
+            throw e;
+        } catch (IOException e) {
+            throw new RegistrationFailedException("Unable to resolve graph URI for user.");
+        }
     }
 
     /**
@@ -334,6 +370,10 @@ public class UserService {
         // usage.
         allParams.put("jwtSecret", generateJwtSecret());
 
+        // Seed URI prefixes into live config before register() so the admin user's
+        // graphUri matches the setup uriPrefix (config.local.json is written after).
+        applySetupUriPrefixes(allParams);
+
         UserRegistrationDTO userRegistrationDTO = UserRegistrationDTO
                 .builder()
                 .username((String) allParams.get("userName"))
@@ -456,6 +496,37 @@ public class UserService {
 
     private Boolean verifyPasswords(String password1, String password2) {
         return password1.equals(password2);
+    }
+
+    /**
+     * Normalizes setup {@code uriPrefix} and mirrors it onto {@code graphPrefix} /
+     * {@code databasePrefix}, then updates in-memory local config so
+     * {@link #register} can resolve the instance prefix before the config file is
+     * written.
+     */
+    private void applySetupUriPrefixes(Map<String, Object> allParams) {
+        Object raw = allParams.get("uriPrefix");
+        if (!(raw instanceof String) || ((String) raw).isBlank()) {
+            return;
+        }
+        String uriPrefix = ((String) raw).trim();
+        if (!uriPrefix.endsWith("/")) {
+            uriPrefix = uriPrefix + "/";
+        }
+        allParams.put("uriPrefix", uriPrefix);
+        allParams.putIfAbsent("graphPrefix", uriPrefix);
+        allParams.putIfAbsent("databasePrefix", uriPrefix);
+
+        JsonNode local = ConfigUtil.getLocaljson();
+        if (local instanceof ObjectNode objectNode) {
+            objectNode.put("uriPrefix", uriPrefix);
+            if (!objectNode.has("graphPrefix") || objectNode.get("graphPrefix").asText("").isBlank()) {
+                objectNode.put("graphPrefix", uriPrefix);
+            }
+            if (!objectNode.has("databasePrefix") || objectNode.get("databasePrefix").asText("").isBlank()) {
+                objectNode.put("databasePrefix", uriPrefix);
+            }
+        }
     }
 
     public User createUser(User user) {
